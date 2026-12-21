@@ -1,0 +1,294 @@
+/* ============================================================================
+   DungeonMaster — Design Tokens (Passo 04/50)
+   Estética Dark Fantasy / Arcane UI — otimizada para mesas de RPG
+   ============================================================================ */
+
+:root {
+  /* ── Hierarquia de Superfícies (Elevation Layers) ── */
+  --dm-bg-void: #090a0f; /* Fundo profundo de canvas e áreas externas */
+  --dm-bg-obsidian: #11131a; /* Background principal da aplicação e painéis base */
+  --dm-bg-slate: #181b24; /* Cards, containers elevados e sidebars */
+  --dm-bg-elevated: #212634; /* Modais, dropdowns, popovers e estados de hover */
+  --dm-bg-interactive: #2b3142; /* Elementos ativos e seleções */
+
+  /* ── Paleta Semântica & Acentos Temáticos ── */
+  --dm-accent-gold: #d4af37; /* Ação primária, destaques arcanos, bordas de foco */
+  --dm-accent-gold-hover: #f59e0b;
+  --dm-accent-crimson: #dc2626; /* Combate, dano, alertas críticos, PV baixo */
+  --dm-accent-crimson-hover: #ef4444;
+  --dm-accent-emerald: #10b981; /* Cura, sucesso, conexões ativas no Modo Live */
+  --dm-accent-emerald-hover: #34d399;
+  --dm-accent-arcane: #6366f1; /* Magia, condições especiais, links de narração */
+  --dm-accent-arcane-hover: #8b5cf6;
+
+  /* ── Texto ── */
+  --dm-text-primary: #f1f5f9;
+  --dm-text-secondary: #94a3b8;
+  --dm-text-muted: #64748b;
+  --dm-text-inverse: #090a0f;
+
+  /* ── Bordas ── */
+  --dm-border-subtle: rgba(148, 163, 184, 0.12);
+  --dm-border-strong: rgba(212, 175, 55, 0.35);
+  --dm-border-gold: rgba(212, 175, 55, 0.6);
+  --dm-border-crimson: rgba(220, 38, 38, 0.6);
+
+  /* ── Sombras ── */
+  --dm-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --dm-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.6), 0 2px 4px -2px rgb(0 0 0 / 0.4);
+  --dm-shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.7), 0 4px 6px -4px rgb(0 0 0 / 0.5);
+  --dm-shadow-glow-gold: 0 0 20px rgba(212, 175, 55, 0.35);
+  --dm-shadow-glow-crimson: 0 0 20px rgba(220, 38, 38, 0.35);
+  --dm-shadow-glow-arcane: 0 0 20px rgba(99, 102, 241, 0.35);
+
+  /* ── Raio de borda ── */
+  --dm-radius-sm: 0.375rem;
+  --dm-radius: 0.5rem;
+  --dm-radius-md: 0.75rem;
+  --dm-radius-lg: 1rem;
+  --dm-radius-xl: 1.5rem;
+  --dm-radius-full: 9999px;
+
+  /* ── Espaçamento ── */
+  --dm-space-xs: 0.5rem;
+  --dm-space-sm: 0.75rem;
+  --dm-space-md: 1rem;
+  --dm-space-lg: 1.5rem;
+  --dm-space-xl: 2rem;
+  --dm-space-2xl: 3rem;
+
+  /* ── Transições ── */
+  --dm-transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --dm-transition-base: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --dm-transition-slow: 350ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ── Tipografia ── */
+  --dm-font-display: 'Cinzel', serif;
+  --dm-font-ui: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --dm-font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+
+  --dm-text-xs: 0.75rem;
+  --dm-text-sm: 0.875rem;
+  --dm-text-base: 1rem;
+  --dm-text-lg: 1.125rem;
+  --dm-text-xl: 1.25rem;
+  --dm-text-2xl: 1.5rem;
+  --dm-text-3xl: 1.875rem;
+  --dm-text-4xl: 2.25rem;
+
+  /* ── Z-Index ── */
+  --dm-z-dropdown: 100;
+  --dm-z-sticky: 200;
+  --dm-z-modal: 300;
+  --dm-z-popover: 400;
+  --dm-z-tooltip: 500;
+}
+
+/* ── Modo Claro (opcional, para acessibilidade) ── */
+.light {
+  --dm-bg-void: #f8fafc;
+  --dm-bg-obsidian: #ffffff;
+  --dm-bg-slate: #f1f5f9;
+  --dm-bg-elevated: #e2e8f0;
+  --dm-bg-interactive: #cbd5e1;
+
+  --dm-text-primary: #0f172a;
+  --dm-text-secondary: #334155;
+  --dm-text-muted: #64748b;
+  --dm-text-inverse: #f1f5f9;
+
+  --dm-border-subtle: rgba(148, 163, 184, 0.2);
+  --dm-border-strong: rgba(212, 175, 55, 0.5);
+
+  --dm-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.06);
+  --dm-shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.15), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+}
+
+/* ============================================================================
+   Aplicação de tokens via classes utilitárias (mapeamento Tailwind)
+   ============================================================================ */
+
+.dm-bg-void {
+  background-color: var(--dm-bg-void);
+}
+.dm-bg-obsidian {
+  background-color: var(--dm-bg-obsidian);
+}
+.dm-bg-slate {
+  background-color: var(--dm-bg-slate);
+}
+.dm-bg-elevated {
+  background-color: var(--dm-bg-elevated);
+}
+.dm-bg-interactive {
+  background-color: var(--dm-bg-interactive);
+}
+
+.dm-text-primary {
+  color: var(--dm-text-primary);
+}
+.dm-text-secondary {
+  color: var(--dm-text-secondary);
+}
+.dm-text-muted {
+  color: var(--dm-text-muted);
+}
+.dm-text-inverse {
+  color: var(--dm-text-inverse);
+}
+
+.dm-border-subtle {
+  border-color: var(--dm-border-subtle);
+}
+.dm-border-strong {
+  border-color: var(--dm-border-strong);
+}
+.dm-border-gold {
+  border-color: var(--dm-border-gold);
+}
+.dm-border-crimson {
+  border-color: var(--dm-border-crimson);
+}
+
+.dm-shadow {
+  box-shadow: var(--dm-shadow);
+}
+.dm-shadow-lg {
+  box-shadow: var(--dm-shadow-lg);
+}
+.dm-shadow-glow-gold {
+  box-shadow: var(--dm-shadow-glow-gold);
+}
+.dm-shadow-glow-crimson {
+  box-shadow: var(--dm-shadow-glow-crimson);
+}
+.dm-shadow-glow-arcane {
+  box-shadow: var(--dm-shadow-glow-arcane);
+}
+
+.dm-accent-gold {
+  color: var(--dm-accent-gold);
+}
+.dm-accent-crimson {
+  color: var(--dm-accent-crimson);
+}
+.dm-accent-emerald {
+  color: var(--dm-accent-emerald);
+}
+.dm-accent-arcane {
+  color: var(--dm-accent-arcane);
+}
+
+.dm-bg-accent-gold {
+  background-color: var(--dm-accent-gold);
+}
+.dm-bg-accent-crimson {
+  background-color: var(--dm-accent-crimson);
+}
+.dm-bg-accent-emerald {
+  background-color: var(--dm-accent-emerald);
+}
+.dm-bg-accent-arcane {
+  background-color: var(--dm-accent-arcane);
+}
+
+/* ============================================================================
+   Scrollbars finas e escuras nativas
+   ============================================================================ */
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--dm-bg-obsidian);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--dm-bg-slate);
+  border: 2px solid var(--dm-bg-obsidian);
+  border-radius: var(--dm-radius-full);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--dm-bg-elevated);
+}
+
+::-webkit-scrollbar-corner {
+  background: var(--dm-bg-obsidian);
+}
+
+/* ============================================================================
+   Utilitários de tipografia temática
+   ============================================================================ */
+
+.dm-font-display {
+  font-family: var(--dm-font-display);
+  letter-spacing: -0.02em;
+}
+
+.dm-font-ui {
+  font-family: var(--dm-font-ui);
+}
+
+.dm-font-mono {
+  font-family: var(--dm-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+   Animações de entrada/saída (usadas por Modal, Drawer, Tooltip)
+   ============================================================================ */
+
+@keyframes dm-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dm-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dm-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dm-slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.dm-animate-fade-in {
+  animation: dm-fade-in var(--dm-transition-base) ease-out;
+}
+
+.dm-animate-slide-up {
+  animation: dm-slide-up var(--dm-transition-base) ease-out;
+}
+
+.dm-animate-slide-down {
+  animation: dm-slide-down var(--dm-transition-base) ease-out;
+}

@@ -1,0 +1,37 @@
+{
+  "$schema": "https://schemas.tauri.dev/schema.json",
+  "productName": "DungeonMaster",
+  "version": "0.1.0",
+  "identifier": "com.dungeonmaster.app",
+  "build": {
+    "beforeBuildCommand": "npm run build",
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:5173",
+    "frontendDist": "../dist"
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["en_US", "pt_BR"],
+        "displayLanguageSelector": true,
+        "installerIcon": "icon.ico",
+        "uninstallerIcon": "icon.ico"
+      }
+    },
+    "icon": []
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "DungeonMaster",
+        "width": 1200,
+        "height": 800,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "$schema": "../schemas/capability.schema.json",
+  "identifier": "default",
+  "description": "Capability padrão da aplicação DungeonMaster",
+  "permissions": ["default"],
+  "windows": ["main"]
+}

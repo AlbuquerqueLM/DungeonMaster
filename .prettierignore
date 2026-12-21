@@ -1,0 +1,8 @@
+dist
+node_modules
+src-tauri/target
+src-tauri/debug
+src-tauri/release
+*.md
+package-lock.json
+Cargo.lock

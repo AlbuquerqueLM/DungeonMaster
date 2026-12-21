@@ -1,0 +1,1 @@
+export { WorldbuildingPage } from './page';

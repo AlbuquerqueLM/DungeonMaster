@@ -1,0 +1,95 @@
+mod application;
+mod app_state;
+mod domain;
+mod error;
+mod infrastructure;
+mod presentation;
+
+use error::AppError;
+use infrastructure::database::DatabasePool;
+use infrastructure::storage::StorageManager;
+use infrastructure::telemetry::init_telemetry;
+use presentation::campaign_commands;
+use presentation::commands;
+use presentation::media_protocol;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // --- Inicialização da telemetria (logs estruturados rotativos + panic hook) ---
+    let storage_pre = StorageManager::new()?;
+    init_telemetry(&storage_pre.app_data_dir)?;
+    tracing::info!("inicializando DungeonMaster backend (Passo 03/50)");
+
+    // --- Camada de armazenamento isolado (síncrona) ---
+    let storage = storage_pre;
+    storage.ensure_dirs()?;
+
+    // --- Backup automático ANTES das migrations (Zero-Data-Loss) ---
+    // Se o banco já existir, cria um snapshot de segurança antes de aplicar
+    // qualquer migration no startup.
+    let db_path_for_backup = storage.db_path().to_string_lossy().to_string();
+    let _auto_backup = tauri::async_runtime::block_on(async {
+        // Criamos um pool temporário apenas para o backup automático.
+        let temp_pool = DatabasePool::connect(&db_path_for_backup).await?;
+        let backup_service = crate::infrastructure::backup::BackupService::new(
+            temp_pool.clone(),
+            storage.clone(),
+        );
+        let result = backup_service.create_auto_backup().await;
+        drop(temp_pool);
+        let _ = result;
+        Ok::<(), AppError>(())
+    });
+
+    // --- Pool SQLite + migrations (assíncrono, executado antes da janela) ---
+    let db_path = storage.db_path().to_string_lossy().to_string();
+    let db: DatabasePool = tauri::async_runtime::block_on(async {
+        let pool = DatabasePool::connect(&db_path).await?;
+        pool.run_migrations().await?;
+        Ok::<DatabasePool, AppError>(pool)
+    })?;
+
+    let app_state = app_state::AppState::new(db, storage.clone());
+
+    // Preenche o StorageManager global para uso pelo protocolo dm-media://.
+    media_protocol::set_global(storage.clone()).map_err(|_| {
+        AppError::Infrastructure("storage global do protocolo de mídia já inicializado".into())
+    })?;
+
+    tauri::Builder::default()
+        .manage(app_state.clone())
+        // Registro do protocolo customizado dm-media:// (protege contra Path Traversal).
+        .register_uri_scheme_protocol("dm-media", |_ctx, request| {
+            media_protocol::handle_dm_media_request((), request)
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::system_health_check,
+            commands::create_manual_backup,
+            commands::list_backups,
+            commands::restore_backup,
+            commands::get_app_diagnostics,
+            commands::open_data_folder,
+            commands::get_supported_rule_systems,
+            commands::get_system_metadata,
+            // Comandos de campanha (Passo 07/50)
+            campaign_commands::create_campaign,
+            campaign_commands::list_campaigns,
+            campaign_commands::get_campaign_by_id,
+            campaign_commands::update_campaign,
+            campaign_commands::delete_campaign,
+            campaign_commands::touch_campaign_access,
+        ])
+        .setup(move |_app| {
+            // Registra e loga os módulos de domínio carregados (DDD).
+            for name in domain::domain_modules() {
+                tracing::info!(domain_module = %name, "módulo de domínio carregado");
+            }
+            tracing::info!(
+                app_data_dir = %app_state.storage.app_data_dir.display(),
+                db_path = %app_state.storage.db_path().display(),
+                "estado global (AppState) injetado, diretórios isolados prontos e telemetria ativa"
+            );
+            Ok(())
+        })
+        .run(tauri::generate_context!())?;
+    Ok(())
+}

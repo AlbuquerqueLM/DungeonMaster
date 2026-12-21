@@ -1,0 +1,243 @@
+use std::time::SystemTime;
+
+use tauri::Manager;
+
+use crate::app_state::AppState;
+use crate::application::dto::diagnostics::{AppDiagnostics, OpenDataFolderResult};
+use crate::application::dto::health::{HealthResponse, SystemInfo};
+use crate::domain::rule_system::registry::RuleSystemRegistry;
+use crate::domain::rule_system::types::{MovementUnit, RuleSystemDto, SystemType};
+use crate::error::AppError;
+use crate::infrastructure::backup::BackupInfo;
+
+/// Comando IPC: telemetria de saúde do sistema anfitrião, armazenamento e banco.
+#[tauri::command]
+pub async fn system_health_check(
+    handle: tauri::AppHandle,
+) -> Result<HealthResponse, AppError> {
+    let state = handle.state::<AppState>();
+    let app_version = env!("CARGO_PKG_VERSION").to_string();
+    let os_arch = std::env::consts::ARCH.to_string();
+    let os_family = std::env::consts::OS.to_string();
+    let available_memory_mb = fetch_available_memory_mb().await;
+    let tokio_runtime = tokio::runtime::Handle::try_current().is_ok();
+
+    let db_path = state.storage.db_path().to_string_lossy().to_string();
+    let is_wal = state.db.is_wal_mode().await.unwrap_or(false);
+    let last_migration = state.db.last_migration_version().await.unwrap_or(None);
+    let db_size_bytes = state.db.db_size_bytes(&db_path).await.unwrap_or(0);
+
+    Ok(HealthResponse {
+        ok: true,
+        data: SystemInfo {
+            app_version,
+            os_arch,
+            os_family,
+            available_memory_mb,
+            tokio_runtime,
+            app_data_path: state.storage.app_data_dir.to_string_lossy().to_string(),
+            db_path,
+            sqlite_wal_mode: is_wal,
+            last_migration_version: last_migration,
+            db_size_bytes,
+        },
+    })
+}
+
+/// Comando IPC: cria um backup manual do banco de dados.
+#[tauri::command]
+pub async fn create_manual_backup(
+    handle: tauri::AppHandle,
+) -> Result<BackupInfo, AppError> {
+    let state = handle.state::<AppState>();
+    state.backup.create_manual_backup().await
+}
+
+/// Comando IPC: lista todos os backups disponíveis.
+#[tauri::command]
+pub async fn list_backups(handle: tauri::AppHandle) -> Result<Vec<BackupInfo>, AppError> {
+    let state = handle.state::<AppState>();
+    state.backup.list_backups().await
+}
+
+/// Comando IPC: restaura um backup específico.
+#[tauri::command]
+pub async fn restore_backup(
+    handle: tauri::AppHandle,
+    backup_filename: String,
+) -> Result<(), AppError> {
+    let state = handle.state::<AppState>();
+    state.backup.restore_backup(&backup_filename).await
+}
+
+/// Comando IPC: retorna diagnósticos da aplicação para o frontend.
+#[tauri::command]
+pub async fn get_app_diagnostics(
+    handle: tauri::AppHandle,
+) -> Result<AppDiagnostics, AppError> {
+    let state = handle.state::<AppState>();
+    let app_version = env!("CARGO_PKG_VERSION").to_string();
+    let data_path = state.storage.app_data_dir.to_string_lossy().to_string();
+    let db_path = state.storage.db_path().to_string_lossy().to_string();
+    let is_wal = state.db.is_wal_mode().await.unwrap_or(false);
+    let last_migration = state.db.last_migration_version().await.unwrap_or(None);
+    let db_size_bytes = state.db.db_size_bytes(&db_path).await.unwrap_or(0);
+    let available_backups = state.backup.list_backups().await?;
+
+    let install_path = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|p| p.to_string_lossy().to_string()))
+        .unwrap_or_else(|| "desconhecido".to_string());
+
+    let recent_logs = read_recent_logs(&state.storage.logs_dir);
+
+    Ok(AppDiagnostics {
+        build_version: app_version,
+        install_path,
+        data_path,
+        db_path,
+        sqlite_wal_mode: is_wal,
+        last_migration_version: last_migration,
+        db_size_bytes,
+        available_backups,
+        recent_logs,
+    })
+}
+
+/// Comando IPC: abre a pasta de dados do usuário no gerenciador de arquivos do SO.
+#[tauri::command]
+pub async fn open_data_folder(
+    handle: tauri::AppHandle,
+) -> Result<OpenDataFolderResult, AppError> {
+    let state = handle.state::<AppState>();
+    let path = state.storage.app_data_dir.clone();
+
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("explorer").arg(&path).spawn();
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = std::process::Command::new("xdg-open").arg(&path).spawn();
+    }
+
+    Ok(OpenDataFolderResult {
+        opened: true,
+        path: path.to_string_lossy().to_string(),
+    })
+}
+
+/// Lê as últimas linhas do arquivo de log mais recente.
+fn read_recent_logs(logs_dir: &std::path::Path) -> Vec<String> {
+    let mut entries: Vec<std::fs::DirEntry> = std::fs::read_dir(logs_dir)
+        .ok()
+        .into_iter()
+        .flatten()
+        .filter_map(|e| e.ok())
+        .filter(|e| {
+            e.file_name()
+                .to_string_lossy()
+                .starts_with("dungeonmaster.log")
+        })
+        .collect();
+
+    entries.sort_by(|a, b| {
+        let ma = a.metadata().and_then(|m| m.modified()).unwrap_or(SystemTime::now());
+        let mb = b.metadata().and_then(|m| m.modified()).unwrap_or(SystemTime::now());
+        mb.cmp(&ma)
+    });
+
+    if let Some(latest) = entries.first() {
+        if let Ok(contents) = std::fs::read_to_string(latest.path()) {
+            return contents
+                .lines()
+                .rev()
+                .take(20)
+                .map(|l| l.to_string())
+                .collect();
+        }
+    }
+    vec![]
+}
+
+async fn fetch_available_memory_mb() -> u64 {
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(out) = std::process::Command::new("wmic")
+            .args(["OS", "get", "FreePhysicalMemory", "/Format:value"])
+            .output()
+        {
+            if let Some(value) = parse_wmic_memory(&String::from_utf8_lossy(&out.stdout)) {
+                return value / 1024; // KB -> MB
+            }
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        if let Ok(contents) = std::fs::read_to_string("/proc/meminfo") {
+            if let Some(value) = parse_proc_meminfo(&contents) {
+                return value / 1024; // kB -> MB
+            }
+        }
+    }
+    0
+}
+
+#[cfg(target_os = "windows")]
+fn parse_wmic_memory(text: &str) -> Option<u64> {
+    for line in text.lines() {
+        let line = line.trim();
+        if let Some(rest) = line.strip_prefix("FreePhysicalMemory=") {
+            return rest.trim().parse::<u64>().ok();
+        }
+    }
+    None
+}
+
+#[cfg(not(target_os = "windows"))]
+fn parse_proc_meminfo(text: &str) -> Option<u64> {
+    for line in text.lines() {
+        if let Some(rest) = line.strip_prefix("MemAvailable:") {
+            let digits: String = rest.chars().filter(|c| c.is_ascii_digit()).collect();
+            return digits.parse::<u64>().ok();
+        }
+    }
+    None
+}
+
+/// Comando IPC: retorna todos os sistemas de RPG suportados com seus metadados.
+#[tauri::command]
+pub async fn get_supported_rule_systems() -> Result<Vec<RuleSystemDto>, AppError> {
+    let registry = RuleSystemRegistry::get();
+    Ok(registry.list_systems())
+}
+
+/// Comando IPC: retorna metadados detalhados de um sistema de RPG específico.
+#[tauri::command]
+pub async fn get_system_metadata(
+    system_type: String,
+) -> Result<RuleSystemDto, AppError> {
+    let st: SystemType = serde_json::from_str(&format!("\"{system_type}\""))
+        .map_err(|_| AppError::InvalidIpc(format!("sistema de regras inválido: {system_type}")))?;
+    let registry = RuleSystemRegistry::get();
+    let strategy = registry
+        .get_strategy(st)
+        .ok_or_else(|| AppError::NotFound(format!("sistema de regras não encontrado: {system_type}")))?;
+    Ok(RuleSystemDto {
+        system_type: strategy.system_type(),
+        label: strategy.label().to_string(),
+        health_color: strategy.get_health_resource_model().bar_color.clone(),
+        icon: st.icon().to_string(),
+        movement_unit: match strategy.get_movement_config().unit {
+            MovementUnit::Feet => "feet".to_string(),
+            MovementUnit::Meters => "meters".to_string(),
+        },
+        base_distance: strategy.get_movement_config().base_distance,
+        vision_modes: strategy
+            .get_vision_rules()
+            .modes
+            .iter()
+            .map(|m| m.label.clone())
+            .collect(),
+    })
+}
