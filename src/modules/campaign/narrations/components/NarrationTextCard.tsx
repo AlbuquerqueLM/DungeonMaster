@@ -5,7 +5,7 @@
    estilos de borda/cabeçalho, ícone RPG e controle de tipografia.
    ============================================================================ */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Handle, Position, useReactFlow } from '@xyflow/react';
 import { RpgIcon } from '@shared/components/icons';
 import { Button } from '@shared/components/ui';
@@ -15,7 +15,7 @@ import type {
   NarrationCanvasNode,
   NarrationCardData,
   NarrationCardStyle,
-} from '../../types';
+} from '../types';
 
 const MIN_WIDTH = 240;
 const MIN_HEIGHT = 160;
@@ -59,11 +59,11 @@ export function NarrationTextCard({
   const titleRef = useRef<HTMLInputElement | null>(null);
   const contentRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const styleConfig = STYLE_CONFIG[data.style];
+  const styleConfig = STYLE_CONFIG[data.style as NarrationCardStyle] || STYLE_CONFIG.neutral;
 
   const handleTitleChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      const newData: NarrationCardData = { ...data, title: e.target.value };
+      const newData: NarrationCardData = { ...data, title: e.target.value } as NarrationCardData;
       onUpdate(id, { data: newData });
     },
     [id, data, onUpdate]
@@ -71,7 +71,7 @@ export function NarrationTextCard({
 
   const handleContentChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-      const newData: NarrationCardData = { ...data, content: e.target.value };
+      const newData: NarrationCardData = { ...data, content: e.target.value } as NarrationCardData;
       onUpdate(id, { data: newData });
     },
     [id, data, onUpdate]
@@ -79,7 +79,7 @@ export function NarrationTextCard({
 
   const handleStyleChange = useCallback(
     (style: NarrationCardStyle) => {
-      const newData: NarrationCardData = { ...data, style };
+      const newData: NarrationCardData = { ...data, style } as NarrationCardData;
       onUpdate(id, { data: newData });
     },
     [id, data, onUpdate]
@@ -87,7 +87,7 @@ export function NarrationTextCard({
 
   const handleFontSizeChange = useCallback(
     (size: number) => {
-      const newData: NarrationCardData = { ...data, fontSize: size };
+      const newData: NarrationCardData = { ...data, fontSize: size } as NarrationCardData;
       onUpdate(id, { data: newData });
     },
     [id, data, onUpdate]
@@ -95,7 +95,7 @@ export function NarrationTextCard({
 
   const handleTextAlignChange = useCallback(
     (align: 'left' | 'center' | 'right') => {
-      const newData: NarrationCardData = { ...data, textAlign: align };
+      const newData: NarrationCardData = { ...data, textAlign: align } as NarrationCardData;
       onUpdate(id, { data: newData });
     },
     [id, data, onUpdate]
@@ -103,7 +103,10 @@ export function NarrationTextCard({
 
   const handleIconChange = useCallback(
     (icon: string | undefined) => {
-      const newData: NarrationCardData = { ...data, icon };
+      const newData: NarrationCardData = {
+        ...data,
+        icon: icon ?? undefined,
+      } as NarrationCardData;
       onUpdate(id, { data: newData });
     },
     [id, data, onUpdate]

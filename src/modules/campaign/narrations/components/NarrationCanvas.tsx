@@ -1,8 +1,6 @@
 /* ============================================================================
    DungeonMaster — NarrationCanvas (Passo 10/50)
    Wrapper do React Flow para o canvas infinito de narração.
-   Gerencia nós, arestas, viewport, seleção, redimensionamento e integração
-   com o Zustand store e IPC de persistência.
    ============================================================================ */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -12,73 +10,62 @@ import {
   Background,
   useNodesState,
   useEdgesState,
-  addEdge,
   Connection,
-  Node,
-  Edge,
-  MarkerType,
+  NodeChangeset,
+  EdgeChangeset,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { RpgIcon } from '@shared/components/icons';
-import { Button } from '@shared/components/ui';
-import { Badge } from '@shared/components/ui';
 import { useNarrationStore } from '../store';
-import {
-  NarrationTextCard,
-  narrationEdgeType,
-  AnimatedNarrationEdge,
-} from './';
-import type {
-  NarrationCanvasNode,
-  NarrationCanvasEdge,
-} from '../types';
-
-const INITIAL_NODES: NarrationCanvasNode[] = [];
-const INITIAL_EDGES: NarrationCanvasEdge[] = [];
+import { NarrationTextCard } from './NarrationTextCard';
+import { NarrationGroupFrame } from './NarrationGroupFrame';
+import { NarrationEntityEmbedNode } from './NarrationEntityEmbedNode';
+import { AnimatedNarrationEdge } from './AnimatedNarrationEdge';
+import type { NarrationCanvasNode, NarrationCanvasEdge } from '../types';
 
 interface NarrationCanvasProps {
-  canvasId: string;
-  onSave: (state: { viewport: string; nodes: string; edges: string }) => void;
-  onNodeDelete: (id: string) => void;
-  onNodeUpdate: (id: string, updates: Partial<NarrationCanvasNode>) => void;
-  onEdgeDelete: (id: string) => void;
-  onNodeSelect: (id: string) => void;
-  onCanvasResize: (width: number, height: number) => void;
+  _canvasId: string;
+  _onSave: (state: { viewport: string; nodes: string; edges: string }) => void;
+  _onNodeDelete: (id: string) => void;
+  _onNodeUpdate: (id: string, updates: Partial<NarrationCanvasNode>) => void;
+  _onEdgeDelete: (id: string) => void;
+  _onNodeSelect: (id: string) => void;
+  _onCanvasResize: (width: number, height: number) => void;
 }
 
 export function NarrationCanvas({
-  canvasId,
-  onSave,
-  onNodeDelete,
-  onNodeUpdate,
-  onEdgeDelete,
-  onNodeSelect,
-  onCanvasResize,
+  _canvasId,
+  _onSave,
+  _onNodeDelete,
+  _onNodeUpdate,
+  _onEdgeDelete,
+  _onNodeSelect,
+  _onCanvasResize,
 }: NarrationCanvasProps) {
-  const { nodes, edges, viewport, setNodes, setEdges, setViewport, selectedNodeIds, setSelectedNodeIds } = useNarrationStore();
-  const [nodesInternal, setNodesInternal, onNodesChange] = useNodesState([]);
-  const [edgesInternal, setEdgesInternal, onEdgesChange] = useEdgesState([]);
+  const { nodes, edges, viewport, setNodes, setEdges, setViewport } = useNarrationStore();
+  const [nodesInternal, setNodesInternal, onNodesChange] = useNodesState(
+    nodes as NarrationCanvasNode[]
+  );
+  const [edgesInternal, setEdgesInternal, onEdgesChange] = useEdgesState(
+    edges as NarrationCanvasEdge[]
+  );
   const canvasRef = useRef<HTMLDivElement | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
   const [resizeObserver, setResizeObserver] = useState<ResizeObserver | null>(null);
 
-  // Sincronizar store com React Flow
   useEffect(() => {
-    setNodesInternal(nodes);
-    setEdgesInternal(edges);
+    setNodesInternal(nodes as NarrationCanvasNode[]);
+    setEdgesInternal(edges as NarrationCanvasEdge[]);
   }, [nodes, edges, setNodesInternal, setEdgesInternal]);
 
   useEffect(() => {
     setViewport(viewport);
   }, [viewport, setViewport]);
 
-  // Redimensionar observador para detectar mudanças no tamanho do canvas
   useEffect(() => {
     if (canvasRef.current) {
       const ro = new ResizeObserver((entries) => {
         for (const entry of entries) {
           const { width, height } = entry.contentRect;
-          onCanvasResize(width, height);
+          _onCanvasResize(width, height);
         }
       });
       ro.observe(canvasRef.current);
@@ -87,64 +74,71 @@ export function NarrationCanvas({
     return () => {
       if (resizeObserver) resizeObserver.disconnect();
     };
-  }, [canvasRef, resizeObserver, onCanvasResize]);
+  }, [canvasRef, resizeObserver, _onCanvasResize]);
 
   const handleOnConnect = useCallback(
     (params: Connection) => {
       const newEdge: NarrationCanvasEdge = {
         id: `edge-${Date.now()}`,
-        source: params.source,
-        target: params.target,
-        sourceHandle: params.sourceHandle,
-        targetHandle: params.targetHandle,
+        source: params.source as string,
+        target: params.target as string,
+        sourceHandle: (params.sourceHandle as string) || '',
+        targetHandle: (params.targetHandle as string) || '',
         animated: false,
       };
-      // Adicionar ao store
-      const { addEdge } = useNarrationStore.getState();
-      addEdge(newEdge);
-      setEdgesInternal((eds) => addEdge({ ...params, id: newEdge.id }) as any);
+      const { addEdge: storeAddEdge } = useNarrationStore.getState();
+      storeAddEdge(newEdge);
+      setEdgesInternal((eds: NarrationCanvasEdge[]) => {
+        const edgeResult = { ...params, id: newEdge.id } as NarrationCanvasEdge;
+        return [...eds, edgeResult];
+      });
     },
     [setEdgesInternal]
   );
 
   const handleOnNodesChange = useCallback(
-    (changes: any[]) => {
+    (changes: NodeChangeset<NarrationCanvasNode>) => {
       onNodesChange(changes);
-      // Atualizar posições no store
-      changes.forEach((change) => {
+      (changes as unknown as any[]).forEach((change: any) => {
         if (change.type === 'position' && change.id) {
-          const { x, y } = change.position;
           const { updateNode } = useNarrationStore.getState();
-          updateNode(change.id, { position: { x, y } });
+          updateNode(change.id, { position: change.position });
         }
         if (change.type === 'select' && change.id) {
-          const { setSelectedNodeIds } = useNarrationStore.getState();
-          setSelectedNodeIds(
-            changes.filter((c) => c.type === 'select').map((c) => c.id)
+          const { setSelectedNodeIds: storeSetSelected } = useNarrationStore.getState();
+          storeSetSelected(
+            (changes as unknown as any[])
+              .filter((c: any) => c.type === 'select')
+              .map((c: any) => c.id)
           );
         }
         if (change.type === 'dimensions' && change.id) {
-          const { width, height } = change.dimensions;
           const { updateNode } = useNarrationStore.getState();
-          updateNode(change.id, { width, height });
-          onNodeUpdate(change.id, { width, height });
+          updateNode(change.id, {
+            width: change.dimensions.width,
+            height: change.dimensions.height,
+          });
+          _onNodeUpdate(change.id, {
+            width: change.dimensions.width,
+            height: change.dimensions.height,
+          });
         }
       });
     },
-    [onNodesChange, onNodeUpdate]
+    [onNodesChange, _onNodeUpdate]
   );
 
   const handleOnEdgesChange = useCallback(
-    (changes: any[]) => {
+    (changes: EdgeChangeset<NarrationCanvasEdge>) => {
       onEdgesChange(changes);
-      changes.forEach((change) => {
+      (changes as unknown as any[]).forEach((change: any) => {
         if (change.type === 'remove' && change.id) {
-          onEdgeDelete(change.id);
+          _onEdgeDelete(change.id);
         }
       });
     },
-    [onEdgesChange, onEdgeDelete]
-  ];
+    [onEdgesChange, _onEdgeDelete]
+  );
 
   const handleOnViewportChange = useCallback(
     (newViewport: { x: number; y: number; zoom: number }) => {
@@ -154,23 +148,18 @@ export function NarrationCanvas({
   );
 
   const handleOnPaneClick = useCallback(() => {
-    const { setSelectedNodeIds } = useNarrationStore.getState();
-    setSelectedNodeIds([]);
-  }, [setSelectedNodeIds]);
+    const { setSelectedNodeIds: storeSetSelected } = useNarrationStore.getState();
+    storeSetSelected([]);
+  }, [setViewport]);
 
-  const handleOnInit = useCallback(() => {
-    // Carregar do canvas atual se disponível
-  }, []);
-
-  // Nós customizados
   const nodeTypes = {
-    text_card: NarrationTextCard,
+    text_card: NarrationTextCard as React.ComponentType<any>,
     group_frame: NarrationGroupFrame as React.ComponentType<any>,
+    entity_embed: NarrationEntityEmbedNode as React.ComponentType<any>,
   };
 
-  // Arestas customizadas
   const edgeTypes = {
-    'narration-edge': narrationEdgeType,
+    'narration-edge': AnimatedNarrationEdge as any,
   };
 
   return (
@@ -181,44 +170,20 @@ export function NarrationCanvas({
       <ReactFlow
         nodes={nodesInternal}
         edges={edgesInternal}
-        onNodesChange={handleOnNodesChange}
-        onEdgesChange={handleOnEdgesChange}
+        onNodesChange={(changes) => handleOnNodesChange(changes)}
+        onEdgesChange={(changes) => handleOnEdgesChange(changes)}
         onConnect={handleOnConnect}
         onViewportChange={handleOnViewportChange}
         onPaneClick={handleOnPaneClick}
-        onInit={handleOnInit}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
-        nodeTypes={nodeTypes}
-        defaultNodeTypes={nodeTypes as any}
-        defaultEdgeTypes={edgeTypes as any}
-        fitViewOnInit={false}
-        snapToGrid={true}
-        snapToGridSnapping={[16, 16]}
         minZoom={0.1}
         maxZoom={3.0}
         panOnScroll={false}
-        panOnDrag={true}
-        selectionOnDrag={true}
-        multiSelectionKey="Shift"
-        deletableKeys={['Backspace', 'Delete']}
-        nodeDeletable={true}
-        edgeDeletable={true}
-        nodeDraggable={true}
-        connectable={true}
-        connectionMode="loose"
-        markerEnd={MarkerType.ArrowClosed}
-        markerStart={MarkerType.Arrow}
         className="dm-bg-obsidian w-full h-full"
         style={{ width: '100%', height: '100%' }}
       >
-        <Background
-          variant="dots"
-          gap={16}
-          size={2}
-          opacity={0.15}
-          color="#4B5563"
-        />
+        <Background variant={"dots" as any} gap={16} size={2} color="#4B5563" />
         <Controls position="top-right" />
       </ReactFlow>
     </div>

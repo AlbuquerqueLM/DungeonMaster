@@ -9,6 +9,8 @@ import type {
   CreateNarrationCanvasResponse,
   DeleteNarrationCanvasCommand,
   GetNarrationCanvasResponse,
+  HydrateCanvasEntitiesCommand,
+  HydrateCanvasEntitiesResponse,
   ListNarrationCanvasesResponse,
   SaveNarrationCanvasStateCommand,
   SaveNarrationCanvasStateResponse,
@@ -59,4 +61,10 @@ export async function deleteNarrationCanvas(
   input: DeleteNarrationCanvasCommand
 ): Promise<void> {
   return invoke<void>('delete_narration_canvas', input as unknown as InvokeArgs);
+}
+
+export async function hydrateCanvasEntities(
+  input: HydrateCanvasEntitiesCommand
+): Promise<HydrateCanvasEntitiesResponse> {
+  return invoke<HydrateCanvasEntitiesResponse>('hydrate_canvas_entities', input as unknown as InvokeArgs);
 }

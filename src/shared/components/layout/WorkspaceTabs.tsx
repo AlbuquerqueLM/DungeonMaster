@@ -12,6 +12,7 @@ import { useLayoutStore } from './layoutStore';
 import { findTabById, TOTAL_TABS } from '@core/navigation';
 import { withModuleErrorBoundary } from './ModuleErrorBoundary';
 import type { NavTabId } from '@core/navigation';
+import { NarrationCanvasPage } from '@modules/campaign/narrations';
 
 /* ============================================================================
    Placeholder views para cada aba (scaffolding Passo 05/50).
@@ -34,13 +35,8 @@ function DashboardView() {
 }
 
 function NarrationsView() {
-  return (
-    <EmptyState
-      icon="📜"
-      title="Narrações"
-      description="Canvas estilo Obsidian para construir narrações, nós e arestas de história."
-    />
-  );
+  // NarrationCanvasPage reads activeCampaignId from useCampaignStore internally
+  return <NarrationCanvasPage />;
 }
 
 function SpreadsheetsView() {

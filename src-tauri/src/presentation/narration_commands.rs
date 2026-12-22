@@ -2,8 +2,9 @@ use crate::app_state::AppState;
 use crate::application::narration::dto::*;
 use crate::application::narration::use_cases::{
     CreateNarrationCanvasUseCase, DeleteNarrationCanvasUseCase,
-    GetNarrationCanvasUseCase, ListNarrationCanvasesUseCase,
-    RenameNarrationCanvasUseCase, SaveNarrationCanvasStateUseCase,
+    GetNarrationCanvasUseCase, HydrateCanvasEntitiesUseCase,
+    ListNarrationCanvasesUseCase, RenameNarrationCanvasUseCase,
+    SaveNarrationCanvasStateUseCase,
 };
 use crate::error::AppError;
 
@@ -72,4 +73,18 @@ pub async fn delete_narration_canvas(
     let app_state = state.inner();
     let use_case = DeleteNarrationCanvasUseCase::new(app_state.narration_repo.clone());
     use_case.execute(&input.id).await
+}
+
+/// Comando IPC: hidrata em lote entidades vinculadas a um canvas.
+///
+/// Recebe uma lista de referências (tipo + ID) e retorna um mapa com os
+/// dados vivos de cada entidade, incluindo status de exclusão.
+#[tauri::command]
+pub async fn hydrate_canvas_entities(
+    state: tauri::State<'_, AppState>,
+    input: HydrateCanvasEntitiesCommand,
+) -> Result<HydrateCanvasEntitiesResponse, AppError> {
+    let app_state = state.inner();
+    let use_case = HydrateCanvasEntitiesUseCase::new(app_state.db.clone());
+    use_case.execute(&input.campaign_id, &input.refs).await
 }

@@ -1,9 +1,8 @@
 /* ============================================================================
-   DungeonMaster — Narrations Module Barrel (Passo 10/50)
+   DungeonMaster — Narrations Module Barrel (Passo 10/50 + Passo 11/50)
    ============================================================================ */
 
 export type {
-  NarrationCanvas,
   NarrationCanvasSummary,
   NarrationCanvasNode,
   NarrationCanvasEdge,
@@ -18,9 +17,15 @@ export type {
   DeleteNarrationCanvasCommand,
   SaveNarrationCanvasStateCommand,
   SaveNarrationCanvasStateResponse,
+  HydrateCanvasEntitiesCommand,
+  HydrateCanvasEntitiesResponse,
+  EntityType,
+  EntityRef,
+  HydratedEntitySummary,
   NarrationNodeType,
   NarrationCardStyle,
   NarrationCardData,
+  NarrationEntityEmbedData,
 } from './types';
 
 export {
@@ -30,6 +35,7 @@ export {
   saveNarrationCanvasState,
   renameNarrationCanvas,
   deleteNarrationCanvas,
+  hydrateCanvasEntities,
 } from './ipc';
 export { useNarrationStore } from './store';
 export { NarrationCanvasPage } from './page';
@@ -40,3 +46,6 @@ export { NodeResizer } from './components/NodeResizer';
 export { FloatingToolbar } from './components/FloatingToolbar';
 export { NarrationMiniMap } from './components/MiniMap';
 export { NarrationCanvas } from './components/NarrationCanvas';
+export { NarrationEntityEmbedNode } from './components/NarrationEntityEmbedNode';
+export { EntitySidebar } from './components/EntitySidebar';
+export { EntityInspectorDrawer } from './components/EntityInspectorDrawer';

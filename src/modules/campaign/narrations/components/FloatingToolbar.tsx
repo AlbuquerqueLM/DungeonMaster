@@ -5,11 +5,8 @@
    exportar e controles de viewport.
    ============================================================================ */
 
-import { useCallback } from 'react';
-import { RpgIcon } from '@shared/components/icons';
 import { Button } from '@shared/components/ui';
 import { useNarrationStore } from '../store';
-import type { NarrationCanvasNode } from '../types';
 
 interface FloatingToolbarProps {
   onAddTextCard: () => void;
@@ -21,6 +18,8 @@ interface FloatingToolbarProps {
   onFitView: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
+  onLinkEntity: () => void;
+  onToggleEntitySidebar: () => void;
 }
 
 export function FloatingToolbar({
@@ -33,6 +32,8 @@ export function FloatingToolbar({
   onFitView,
   onZoomIn,
   onZoomOut,
+  onLinkEntity,
+  onToggleEntitySidebar,
 }: FloatingToolbarProps) {
   const { isSaving } = useNarrationStore();
 
@@ -72,6 +73,18 @@ export function FloatingToolbar({
       label: 'Exportar PNG',
       icon: 'game-icons:image-export',
       onClick: onExportPNG,
+    },
+    {
+      id: 'link-entity',
+      label: 'Vincular Entidade',
+      icon: 'game-icons:link',
+      onClick: onLinkEntity,
+    },
+    {
+      id: 'entity-sidebar',
+      label: 'Acervo',
+      icon: 'game-icons:library',
+      onClick: onToggleEntitySidebar,
     },
     {
       id: 'fit-view',

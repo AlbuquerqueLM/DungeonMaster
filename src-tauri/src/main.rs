@@ -89,6 +89,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             narration_commands::save_narration_canvas_state,
             narration_commands::rename_narration_canvas,
             narration_commands::delete_narration_canvas,
+            narration_commands::hydrate_canvas_entities,
         ])
         .setup(move |_app| {
             // Registra e loga os módulos de domínio carregados (DDD).

@@ -6,6 +6,8 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import type {
+  EntityRef,
+  HydratedEntitySummary,
   NarrationCanvas,
   NarrationCanvasNode,
   NarrationCanvasEdge,
@@ -25,6 +27,10 @@ export interface NarrationStore {
   // Seleção
   selectedNodeIds: string[];
 
+  // Entidades hidratadas (cache de dados vivos)
+  hydratedEntities: Map<string, HydratedEntitySummary>;
+  isHydrating: boolean;
+
   // Ações
   setCanvas: (canvas: NarrationCanvas | null) => void;
   setNodes: (nodes: NarrationCanvasNode[]) => void;
@@ -42,6 +48,8 @@ export interface NarrationStore {
   loadFromCanvas: (canvas: NarrationCanvas) => void;
   saveToState: () => NarrationCanvasState;
   clear: () => void;
+  hydrateEntities: (refs: EntityRef[]) => Promise<void>;
+  setHydratedEntities: (entities: HydratedEntitySummary[]) => void;
 }
 
 const DEFAULT_VIEWPORT: NarrationCanvasViewport = { x: 0, y: 0, zoom: 1 };
@@ -55,6 +63,8 @@ export const useNarrationStore = create<NarrationStore>()(
     isLoading: false,
     isSaving: false,
     selectedNodeIds: [],
+    hydratedEntities: new Map(),
+    isHydrating: false,
 
     setCanvas: (canvas) => set({ currentCanvas: canvas }),
 
@@ -69,6 +79,15 @@ export const useNarrationStore = create<NarrationStore>()(
     setSaving: (saving) => set({ isSaving: saving }),
 
     setSelectedNodeIds: (ids) => set({ selectedNodeIds: ids }),
+
+    setHydratedEntities: (entities) =>
+      set((state) => {
+        const map = new Map(state.hydratedEntities);
+        for (const e of entities) {
+          map.set(`${e.entity_type}:${e.entity_id}`, e);
+        }
+        state.hydratedEntities = map;
+      }),
 
     addNode: (node) =>
       set((state) => ({
@@ -135,6 +154,21 @@ export const useNarrationStore = create<NarrationStore>()(
         edges: [],
         viewport: DEFAULT_VIEWPORT,
         selectedNodeIds: [],
+        hydratedEntities: new Map(),
       }),
+
+    hydrateEntities: async (refs: EntityRef[]) => {
+      set({ isHydrating: true });
+      try {
+        const { hydrateCanvasEntities } = await import('./ipc');
+        const response = await hydrateCanvasEntities({
+          campaign_id: get().currentCanvas?.campaign_id ?? '',
+          refs,
+        });
+        get().setHydratedEntities(response.entities);
+      } finally {
+        set({ isHydrating: false });
+      }
+    },
   }))
 );

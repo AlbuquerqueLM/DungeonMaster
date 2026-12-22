@@ -1,19 +1,63 @@
 /* ============================================================================
-   DungeonMaster — Narration Types (Passo 10/50)
-   Tipos TypeScript para canvases de narração, espelhando o backend Rust.
+   DungeonMaster — Narration Types (Passo 10/50 + Passo 11/50)
+   Tipos TypeScript para o canvas de narração, nós, arestas e entidades.
    ============================================================================ */
 
-export type NarrationNodeType = 'text_card' | 'group_frame';
+export type EntityType =
+  | 'campaign'
+  | 'character'
+  | 'npc'
+  | 'location'
+  | 'quest'
+  | 'narration'
+  | 'spreadsheet'
+  | 'map'
+  | 'NPC'
+  | 'SHEET'
+  | 'LOCATION'
+  | 'QUEST'
+  | 'MAP'
+  | 'GRID';
+
+export interface DashboardSummaryDto {
+  id: string;
+  name: string;
+  narrator: string;
+  system_type: string;
+  cover_image_path: string | null;
+  sheets_count: number;
+  npcs_count: number;
+  locations_count: number;
+  quests_active_count: number;
+  quests_completed_count: number;
+  maps_count: number;
+  grids_count: number;
+  battles_count: number;
+}
+
+export interface DashboardNodeData {
+  title: string;
+  description?: string;
+  type: EntityType;
+}
 
 export interface NarrationCanvasNode {
   id: string;
-  type: NarrationNodeType;
+  type: string;
   position: { x: number; y: number };
   width?: number;
   height?: number;
-  data: Record<string, unknown>;
-  style?: Record<string, unknown>;
+  data: Record<string, any>;
+  campaign_id?: string;
+  entity_type?: EntityType;
+  entity_id?: string;
+  title?: string;
+  subtitle?: string | null;
+  status?: string | null;
+  is_deleted?: boolean;
 }
+
+export type CampaignNode = NarrationCanvasNode;
 
 export interface NarrationCanvasEdge {
   id: string;
@@ -21,10 +65,19 @@ export interface NarrationCanvasEdge {
   target: string;
   sourceHandle?: string;
   targetHandle?: string;
-  label?: string;
   animated?: boolean;
-  style?: Record<string, unknown>;
+  data?: Record<string, any>;
+  entity_type?: EntityType;
+  entity_id?: string;
+  title?: string;
+  subtitle?: string | null;
+  status?: string | null;
+  is_deleted?: boolean;
 }
+
+export type CampaignEdge = NarrationCanvasEdge;
+
+export type NodePosition = { x: number; y: number };
 
 export interface NarrationCanvasViewport {
   x: number;
@@ -32,19 +85,16 @@ export interface NarrationCanvasViewport {
   zoom: number;
 }
 
-export interface NarrationCanvasState {
-  viewport: NarrationCanvasViewport;
-  nodes: NarrationCanvasNode[];
-  edges: NarrationCanvasEdge[];
-}
-
 export interface NarrationCanvas {
   id: string;
   campaign_id: string;
   title: string;
-  viewport_json: string;
-  nodes_json: string;
-  edges_json: string;
+  nodes_json: string | null;
+  edges_json: string | null;
+  viewport_json: string | null;
+  node_count: number;
+  edge_count: number;
+  created_at: string;
   updated_at: string;
 }
 
@@ -52,10 +102,72 @@ export interface NarrationCanvasSummary {
   id: string;
   campaign_id: string;
   title: string;
-  updated_at: string;
   node_count: number;
   edge_count: number;
+  updated_at: string;
 }
+
+export interface NarrationCanvasState {
+  viewport: string;
+  nodes: string;
+  edges: string;
+}
+
+export interface NarrationCanvasError {
+  code: string;
+  message: string;
+}
+
+export interface EntityRef {
+  entity_type: EntityType;
+  entity_id: string;
+}
+
+export interface HydratedEntitySummary {
+  entity_type: EntityType;
+  entity_id: string;
+  title: string;
+  subtitle: string | null;
+  status: string | null;
+  is_deleted: boolean;
+  portrait_path: string | null;
+  extra: Record<string, any>;
+}
+
+export type NarrationNodeType = 'text_card' | 'group_frame' | 'entity_embed';
+
+export type NarrationCardStyle =
+  | 'neutral'
+  | 'gold'
+  | 'crimson'
+  | 'emerald'
+  | 'arcane';
+
+export interface NarrationCardData {
+  title: string;
+  content: string;
+  style: NarrationCardStyle;
+  icon: string | undefined;
+  fontSize: number;
+  textAlign: 'left' | 'center' | 'right';
+  isEditing: boolean;
+}
+
+export interface NarrationEntityEmbedData {
+  entity_type: EntityType;
+  entity_id: string;
+  title: string;
+  subtitle: string | null;
+  status: string | null;
+  is_deleted: boolean;
+  portrait_path: string | null;
+  extra: Record<string, any>;
+  is_inspecting: boolean;
+}
+
+/* --------------------------------------------------------------------------  
+   Comandos e respostas de IPC do módulo de narração.
+   -------------------------------------------------------------------------- */
 
 export interface CreateNarrationCanvasCommand {
   campaign_id: string;
@@ -90,25 +202,14 @@ export interface SaveNarrationCanvasStateCommand {
 }
 
 export interface SaveNarrationCanvasStateResponse {
-  canvas_id: string;
-  saved_at: string;
+  success: boolean;
 }
 
-export interface NarrationCanvasError {
-  code: string;
-  message: string;
+export interface HydrateCanvasEntitiesCommand {
+  campaign_id: string;
+  refs: EntityRef[];
 }
 
-/// Estilos de borda/cabeçalho disponíveis para cards de narração.
-export type NarrationCardStyle = 'neutral' | 'gold' | 'crimson' | 'emerald' | 'arcane';
-
-/// Dados internos de um NarrationTextCard.
-export interface NarrationCardData {
-  title: string;
-  content: string; // Markdown
-  style: NarrationCardStyle;
-  icon?: string; // Ícone RPG (ex: "game-icons:d20")
-  fontSize: number; // 12-48
-  textAlign: 'left' | 'center' | 'right';
-  isEditing: boolean;
+export interface HydrateCanvasEntitiesResponse {
+  entities: HydratedEntitySummary[];
 }

@@ -1,11 +1,10 @@
 /* ============================================================================
-   DungeonMaster — Narration Canvas Page (Passo 10/50)
-   Tela do canvas infinito de narração (estilo Obsidian Canvas).
-   Permite estruturar enredos não-lineares, cenas, ganchos e árvores de
-   decisão com total liberdade visual.
+   DungeonMaster — Narration Canvas Page (Passo 10/50 + Passo 11/50)
+   Tela do canvas infinito de narração com entidade embutida (Entity Embed),
+   hidratação em lote via FTS5 e deep-linking entre módulos.
    ============================================================================ */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCampaignStore } from '@core/campaigns';
 import {
   listNarrationCanvases,
@@ -13,46 +12,57 @@ import {
   getNarrationCanvas,
   saveNarrationCanvasState,
   deleteNarrationCanvas,
+  hydrateCanvasEntities,
   useNarrationStore,
   NarrationCanvasSummary,
-  NarrationCardData,
 } from '.';
 import {
   FloatingToolbar,
   NarrationCanvas,
   NarrationMiniMap,
+  EntitySidebar,
+  EntityInspectorDrawer,
 } from './components';
 import { Card, CardHeader } from '@shared/components/ui';
 import { Button } from '@shared/components/ui';
-import { Badge } from '@shared/components/ui';
+import { Input } from '@shared/components/ui';
 import { EmptyState } from '@shared/components/ui';
 import { RpgIcon } from '@shared/components/icons';
+import type {
+  EntityType,
+  HydratedEntitySummary,
+  NarrationCanvasNode,
+} from './types';
 
-const MIN_ZOOM = 0.1;
-const MAX_ZOOM = 3.0;
 const SAVE_DEBOUNCE_MS = 1000;
+
+const ENTITY_TYPE_TO_TAB: Record<string, string> = {
+  NPC: 'npcs',
+  SHEET: 'sheets',
+  LOCATION: 'locations',
+  QUEST: 'quests',
+  MAP: 'world-map',
+  GRID: 'grids',
+};
 
 export function NarrationCanvasPage() {
   const {
     activeCampaignId,
     campaigns,
     setActiveCampaign,
-    setCampaigns,
   } = useCampaignStore();
   const {
     currentCanvas,
     nodes,
     edges,
     viewport,
-    isLoading,
     isSaving,
     setCanvas,
-    setNodes,
-    setEdges,
-    setViewport,
     loadFromCanvas,
-    saveToState,
     clear,
+    saveToState,
+    hydratedEntities,
+    hydrateEntities,
   } = useNarrationStore();
 
   const [canvases, setCanvases] = useState<NarrationCanvasSummary[]>([]);
@@ -60,37 +70,40 @@ export function NarrationCanvasPage() {
   const [newCanvasTitle, setNewCanvasTitle] = useState('');
   const [selectedCanvasId, setSelectedCanvasId] = useState<string | null>(null);
   const [saveTimeout, setSaveTimeout] = useState<ReturnType<typeof setTimeout> | null>(null);
+  const [entitySidebarOpen, setEntitySidebarOpen] = useState(false);
+  const [inspectorEntity, setInspectorEntity] = useState<{
+    entityType: EntityType;
+    entityId: string;
+  } | null>(null);
+  const [entityDropData, setEntityDropData] = useState<{
+    entityType: EntityType;
+    entityId: string;
+  } | null>(null);
 
   // Carregar canvases da campanha ativa
   const loadCanvases = useCallback(async () => {
     if (!activeCampaignId) return;
     try {
-      setLoading(true);
       const response = await listNarrationCanvases(activeCampaignId);
       setCanvases(response.canvases);
     } catch (err) {
       console.error('Erro ao carregar canvases:', err);
-    } finally {
-      setLoading(false);
     }
-  }, [activeCampaignId, setLoading]);
+  }, [activeCampaignId]);
 
   // Carregar um canvas específico
   const loadCanvas = useCallback(
     async (canvasId: string) => {
       try {
-        setLoading(true);
         const response = await getNarrationCanvas(canvasId);
         setSelectedCanvasId(canvasId);
         loadFromCanvas(response.canvas);
         setCanvas(response.canvas);
       } catch (err) {
         console.error('Erro ao carregar canvas:', err);
-      } finally {
-        setLoading(false);
       }
     },
-    [setLoading, loadFromCanvas, setCanvas]
+    [loadFromCanvas, setCanvas]
   );
 
   // Criar novo canvas
@@ -102,7 +115,7 @@ export function NarrationCanvasPage() {
         campaign_id: activeCampaignId,
         title: newCanvasTitle,
       });
-      setCanvases((prev) => [...prev, response.canvas]);
+      setCanvases((prev) => [...prev, response.canvas as unknown as NarrationCanvasSummary]);
       setNewCanvasTitle('');
       setIsCreating(false);
       await loadCanvas(response.canvas.id);
@@ -132,8 +145,7 @@ export function NarrationCanvasPage() {
 
   // Auto-save com debounce
   useEffect(() => {
-    if (!currentCanvas?.id || !nodes.length && !edges.length) return;
-
+    if (!currentCanvas?.id) return;
     if (saveTimeout) clearTimeout(saveTimeout);
     const timer = setTimeout(() => {
       const state = saveToState();
@@ -144,7 +156,6 @@ export function NarrationCanvasPage() {
       });
     }, SAVE_DEBOUNCE_MS);
     setSaveTimeout(timer);
-
     return () => {
       if (saveTimeout) clearTimeout(saveTimeout);
     };
@@ -166,7 +177,7 @@ export function NarrationCanvasPage() {
         if (selectedCanvasId === canvasId) {
           setSelectedCanvasId(null);
           clear();
-          setCanvas(null);
+          setCanvas(null as any);
         }
       } catch (err) {
         console.error('Erro ao excluir canvas:', err);
@@ -179,32 +190,31 @@ export function NarrationCanvasPage() {
   const handleAddTextCard = useCallback(() => {
     if (!currentCanvas) return;
     const { addNode } = useNarrationStore.getState();
-    const newNode = {
+    addNode({
       id: `node-${Date.now()}`,
-      type: 'text_card' as const,
+      type: 'text_card',
       position: { x: 400, y: 300 },
       width: 300,
       height: 200,
       data: {
         title: 'Nova Cena',
         content: '',
-        style: 'neutral' as const,
+        style: 'neutral',
         icon: undefined,
         fontSize: 16,
-        textAlign: 'left' as const,
+        textAlign: 'left',
         isEditing: true,
       },
-    };
-    addNode(newNode);
+    });
   }, [currentCanvas]);
 
   // Adicionar grupo
   const handleAddGroup = useCallback(() => {
     if (!currentCanvas) return;
     const { addNode } = useNarrationStore.getState();
-    const newNode = {
+    addNode({
       id: `group-${Date.now()}`,
-      type: 'group_frame' as const,
+      type: 'group_frame',
       position: { x: 100, y: 100 },
       width: 500,
       height: 400,
@@ -212,9 +222,37 @@ export function NarrationCanvasPage() {
         title: 'Novo Grupo',
         color: '#6B7280',
       },
-    };
-    addNode(newNode);
+    });
   }, [currentCanvas]);
+
+  // Adicionar entidade vinculada ao canvas
+  const handleAddEntityNode = useCallback(
+    (entityType: EntityType, entityId: string) => {
+      if (!currentCanvas) return;
+      const { addNode } = useNarrationStore.getState();
+      const entity = hydratedEntities.get(`${entityType}:${entityId}`);
+      addNode({
+        id: `entity-${Date.now()}`,
+        type: 'entity_embed',
+        position: { x: 400, y: 300 },
+        width: 260,
+        height: 180,
+        data: {
+          entity_type: entityType,
+          entity_id: entityId,
+          title: entity?.title || 'Entidade',
+          subtitle: entity?.subtitle ?? null,
+          status: entity?.status ?? null,
+          is_deleted: entity?.is_deleted ?? false,
+          portrait_path: entity?.portrait_path ?? null,
+          extra: entity?.extra ?? {},
+          is_inspecting: false,
+        },
+      });
+      setEntityDropData(null);
+    },
+    [currentCanvas, hydratedEntities]
+  );
 
   // Duplicar seleção
   const handleDuplicate = useCallback(() => {
@@ -236,7 +274,7 @@ export function NarrationCanvasPage() {
     });
   }, []);
 
-  // Undo/Redo placeholders (implementação futura com pilha de histórico)
+  // Undo/Redo placeholders
   const handleUndo = useCallback(() => {
     console.log('Undo - implementar pilha de histórico');
   }, []);
@@ -249,7 +287,7 @@ export function NarrationCanvasPage() {
     console.log('Exportar PNG - implementar html-to-image');
   }, []);
 
-  // Controles de viewport
+  // Controles de viewport placeholders
   const handleFitView = useCallback(() => {
     console.log('Fit View - implementar via React Flow API');
   }, []);
@@ -264,41 +302,58 @@ export function NarrationCanvasPage() {
   const onNodeDelete = useCallback((nodeId: string) => {
     const { removeNode } = useNarrationStore.getState();
     removeNode(nodeId);
-  }, [removeNode]);
+  }, []);
 
   const onNodeUpdate = useCallback(
-    (nodeId: string, updates: Partial<import('./types').NarrationCanvasNode>) => {
+    (id: string, updates: Partial<NarrationCanvasNode>) => {
       const { updateNode } = useNarrationStore.getState();
-      updateNode(nodeId, updates);
+      updateNode(id, updates);
     },
-    [updateNode]
+    []
   );
 
   const onEdgeDelete = useCallback((edgeId: string) => {
     const { removeEdge } = useNarrationStore.getState();
     removeEdge(edgeId);
-  }, [removeEdge]);
+  }, []);
 
-  const onNodeSelect = useCallback((nodeId: string) => {
+  const onNodeSelect = useCallback((id: string) => {
     const { setSelectedNodeIds } = useNarrationStore.getState();
-    setSelectedNodeIds([nodeId]);
-  }, [setSelectedNodeIds]);
+    setSelectedNodeIds([id]);
+  }, []);
 
   const onCanvasResize = useCallback((width: number, height: number) => {
-    // Placeholder para redimensionamento
+    // placeholder
+  }, []);
+
+  // Drop de entidade do sidebar para o canvas
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      const type = e.dataTransfer.getData('application/dungeonmaster-entity');
+      if (!type) return;
+      try {
+        const { entity_type, entity_id } = JSON.parse(type);
+        handleAddEntityNode(entity_type as EntityType, entity_id);
+      } catch (err) {
+        console.error('Erro ao processar drop:', err);
+      }
+    },
+    [handleAddEntityNode]
+  );
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
   }, []);
 
   useEffect(() => {
     loadCanvases();
   }, [loadCanvases]);
 
-  useEffect(() => {
-    if (activeCampaignId) {
-      // Não carrega automaticamente um canvas - usuário seleciona da lista
-    }
-  }, [activeCampaignId]);
-
   const activeCampaign = campaigns.find((c) => c.id === activeCampaignId);
+  const campaignName = activeCampaign?.name || '';
+  const campaignSystem = activeCampaign?.system_type || '';
+  const campaignNarrator = activeCampaign?.narrator || '';
 
   // Estado vazio - nenhuma campanha
   if (campaigns.length === 0 && !activeCampaignId) {
@@ -325,7 +380,6 @@ export function NarrationCanvasPage() {
     );
   }
 
-  // Estado vazio - nenhuma campanha ativa selecionada
   if (!activeCampaignId) {
     return (
       <div className="dm-bg-obsidian flex h-full w-full flex-col overflow-hidden">
@@ -359,7 +413,6 @@ export function NarrationCanvasPage() {
     );
   }
 
-  // Estado vazio - nenhum canvas criado
   if (canvases.length === 0 && !currentCanvas) {
     return (
       <div className="dm-bg-obsidian flex h-full w-full flex-col overflow-hidden">
@@ -374,10 +427,10 @@ export function NarrationCanvasPage() {
             </button>
             <div>
               <h1 className="dm-font-display dm-text-lg dm-text-primary">
-                Narrações — {activeCampaign.name}
+                Narrações — {campaignName}
               </h1>
               <p className="dm-text-xs dm-text-muted">
-                {activeCampaign.narrator} • {activeCampaign.system_type}
+                {campaignNarrator} • {campaignSystem}
               </p>
             </div>
           </div>
@@ -385,9 +438,7 @@ export function NarrationCanvasPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => {
-                // TODO: recarregar canvases
-              }}
+              onClick={loadCanvases}
               leftIcon="🔄"
             >
               Atualizar
@@ -445,10 +496,12 @@ export function NarrationCanvasPage() {
     );
   }
 
-  const currentCanvasSummary = canvases.find((c) => c.id === selectedCanvasId);
-
   return (
-    <div className="dm-bg-obsidian flex h-full w-full flex-col overflow-hidden">
+    <div
+      className="dm-bg-obsidian flex h-full w-full flex-col overflow-hidden relative"
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+    >
       {/* Cabeçalho */}
       <header className="dm-bg-elevated dm-border-subtle border-b px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -456,7 +509,7 @@ export function NarrationCanvasPage() {
             onClick={() => {
               setSelectedCanvasId(null);
               clear();
-              setCanvas(null);
+              setCanvas(null as any);
             }}
             className="dm-text-muted hover:dm-text-primary p-1 transition-colors"
             aria-label="Voltar"
@@ -465,10 +518,10 @@ export function NarrationCanvasPage() {
           </button>
           <div>
             <h1 className="dm-font-display dm-text-lg dm-text-primary">
-              {currentCanvas?.title || currentCanvasSummary?.title}
+              {currentCanvas?.title || ''}
             </h1>
             <p className="dm-text-xs dm-text-muted">
-              {activeCampaign.narrator} • {activeCampaign.system_type}
+              {campaignNarrator} • {campaignSystem}
             </p>
           </div>
         </div>
@@ -476,24 +529,12 @@ export function NarrationCanvasPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => {
-              // TODO: recarregar canvas
-            }}
+            onClick={loadCanvases}
             leftIcon="🔄"
           >
             Atualizar
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setIsCreating(true);
-            }}
-            leftIcon="✚"
-          >
-            Novo Canvas
-          </Button>
-          {isCreating && (
+          {isCreating ? (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -523,6 +564,25 @@ export function NarrationCanvasPage() {
                 Cancelar
               </Button>
             </form>
+          ) : (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsCreating(true)}
+                leftIcon="✚"
+              >
+                Novo Canvas
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setEntitySidebarOpen(true)}
+                leftIcon="📚"
+              >
+                Acervo
+              </Button>
+            </>
           )}
         </div>
       </header>
@@ -530,21 +590,15 @@ export function NarrationCanvasPage() {
       <div className="flex-1 overflow-hidden relative">
         {/* Canvas principal */}
         <NarrationCanvas
-          canvasId={currentCanvas?.id || ''}
-          onSave={(state) => {
-            // Salvamento tratado pelo auto-save debounced acima
-          }}
-          onNodeDelete={onNodeDelete}
-          onNodeUpdate={onNodeUpdate}
-          onEdgeDelete={onEdgeDelete}
-          onNodeSelect={onNodeSelect}
-          onCanvasResize={onCanvasResize}
+          _canvasId={currentCanvas?.id || ''}
+          _onSave={() => {}}
+          _onNodeDelete={onNodeDelete}
+          _onNodeUpdate={onNodeUpdate}
+          _onEdgeDelete={onEdgeDelete}
+          _onNodeSelect={onNodeSelect}
+          _onCanvasResize={onCanvasResize}
         />
-
-        {/* MiniMap */}
         <NarrationMiniMap />
-
-        {/* Floating Toolbar */}
         <FloatingToolbar
           onAddTextCard={handleAddTextCard}
           onAddGroup={handleAddGroup}
@@ -555,8 +609,9 @@ export function NarrationCanvasPage() {
           onFitView={handleFitView}
           onZoomIn={handleZoomIn}
           onZoomOut={handleZoomOut}
+          onLinkEntity={() => setEntitySidebarOpen(true)}
+          onToggleEntitySidebar={() => setEntitySidebarOpen(!entitySidebarOpen)}
         />
-
         {/* Indicador de salvamento */}
         {isSaving && (
           <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-2 bg-crimson/10 border border-crimson/30 rounded-full text-xs text-crimson">
@@ -566,7 +621,7 @@ export function NarrationCanvasPage() {
         )}
       </div>
 
-      {/* Lista lateral de canvases (quando não há canvas selecionado ou como painel) */}
+      {/* Painel lateral de canvases */}
       {currentCanvas && (
         <div className="absolute top-6 right-6 w-80 z-50">
           <Card>
@@ -610,10 +665,35 @@ export function NarrationCanvasPage() {
           </Card>
         </div>
       )}
+
+      {/* Entity Sidebar (Acervo de entidades) */}
+      {entitySidebarOpen && (
+        <EntitySidebar
+          campaignId={activeCampaignId!}
+          isOpen={entitySidebarOpen}
+          onClose={() => setEntitySidebarOpen(false)}
+          onAddEntity={handleAddEntityNode}
+        />
+      )}
+
+      {/* Entity Inspector Drawer */}
+      {inspectorEntity && (
+        <EntityInspectorDrawer
+          entityType={inspectorEntity.entityType}
+          entityId={inspectorEntity.entityId}
+          isOpen={!!inspectorEntity}
+          onClose={() => setInspectorEntity(null)}
+          onOpenInDedicatedTab={(tabId, entityId) => {
+            setInspectorEntity(null);
+            // Despachar evento para o AppShell abrir a aba
+            window.dispatchEvent(
+              new CustomEvent('dm-navigate-to-entity', {
+                detail: { tabId, entityId },
+              })
+            );
+          }}
+        />
+      )}
     </div>
   );
 }
-
-// Input precisa ser importado aqui para o formulário de criação
-import { Input } from '@shared/components/ui';
-import { NarrationGroupFrame } from './components/NarrationGroupFrame';

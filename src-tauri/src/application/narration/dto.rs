@@ -76,3 +76,36 @@ impl From<UpdateNarrationCanvasCommand> for UpdateNarrationCanvasInput {
         }
     }
 }
+
+/// Referência a uma entidade do sistema para hidratação em lote.
+#[derive(Debug, Clone, Deserialize)]
+pub struct EntityRef {
+    pub entity_type: String, // 'NPC' | 'SHEET' | 'LOCATION' | 'QUEST' | 'MAP' | 'GRID'
+    pub entity_id: String,
+}
+
+/// Resumo de entidade hidratada (dados vivos para exibição no canvas).
+#[derive(Debug, Clone, Serialize)]
+pub struct HydratedEntitySummary {
+    pub entity_type: String,
+    pub entity_id: String,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub status: Option<String>, // 'alive' | 'dead' | 'missing' | 'ACTIVE' | 'COMPLETED' | etc.
+    pub is_deleted: bool,
+    pub portrait_path: Option<String>, // dm-media:// URI para retrato/thumbnail
+    pub extra: serde_json::Value, // Dados específicos do tipo (ex: objetivos, governo, etc.)
+}
+
+/// Comando de hidratação em lote de entidades do canvas.
+#[derive(Debug, Clone, Deserialize)]
+pub struct HydrateCanvasEntitiesCommand {
+    pub campaign_id: String,
+    pub refs: Vec<EntityRef>,
+}
+
+/// Resposta da hidratação em lote.
+#[derive(Debug, Clone, Serialize)]
+pub struct HydrateCanvasEntitiesResponse {
+    pub entities: Vec<HydratedEntitySummary>,
+}

@@ -1,19 +1,9 @@
 /* ============================================================================
    DungeonMaster — AnimatedNarrationEdge (Passo 10/50)
-   Aresta SVG customizada do React Flow com suporte a:
-   - Traçado sólido, tracejado e fluxo animado (partículas luminosas)
-   - Marcadores de seta coloridos
-   - Rótulo editável na linha (duplo clique)
+   Aresta SVG customizada do React Flow com suporte a fluxo animado.
    ============================================================================ */
 
-import { useEffect, useRef, useState } from 'react';
-import { useReactFlow, Edge, MarkerType, Position } from '@xyflow/react';
-import { Badge } from '@shared/components/ui';
-import type { NarrationCanvasEdge } from '../../types';
-
-const ANIMATED_EDGE_STROKE = 'url(#animated-gradient)';
-const MARKER_ID = 'arrowhead';
-const ANIMATION_ID = 'dash-offset';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface AnimatedNarrationEdgeProps {
   id: string;
@@ -31,17 +21,12 @@ interface AnimatedNarrationEdgeProps {
 
 export function AnimatedNarrationEdge({
   id,
-  source,
-  target,
-  sourceHandle,
-  targetHandle,
   data,
 }: AnimatedNarrationEdgeProps) {
-  const { setNodes } = useReactFlow();
   const [isLabelEditing, setIsLabelEditing] = useState(false);
   const [label, setLabel] = useState(data.label || '');
   const edgeRef = useRef<HTMLDivElement | null>(null);
-  const labelRef = useRef<HTMLSpanElement | null>(null);
+  const labelRef = useRef<HTMLInputElement | null>(null);
 
   const edgeColor = data.color || '#6366F1';
   const isAnimated = data.animated === true;
@@ -59,9 +44,6 @@ export function AnimatedNarrationEdge({
 
   const handleSaveLabel = useCallback(() => {
     setIsLabelEditing(false);
-    // Atualizar a aresta no React Flow
-    // O React Flow não permite editar arestas diretamente via useReactFlow.setEdges
-    // sem acesso ao store completo, então usamos o callback do pai
   }, []);
 
   const handleStartLabelEdit = useCallback(() => {
@@ -81,23 +63,16 @@ export function AnimatedNarrationEdge({
     [data.label]
   );
 
-  // Gerar ID único para o marcador de seta
   const markerId = `marker-${id}`;
   const gradientId = `gradient-${id}`;
-
-  const strokeDasharray = isAnimated ? '10, 20' : 'none';
-  const strokeDashoffset = isAnimated ? '0' : '0';
 
   return (
     <div
       ref={edgeRef}
       className="relative"
-      style={{
-        zIndex: isAnimated ? 10 : 1,
-      }}
+      style={{ zIndex: isAnimated ? 10 : 1 }}
       onDoubleClick={handleStartLabelEdit}
     >
-      {/* SVG com marcador de seta e gradiente para animação */}
       <svg
         width="100%"
         height="100%"
@@ -116,11 +91,7 @@ export function AnimatedNarrationEdge({
             </defs>
           `,
         }}
-      >
-        {/* A aresta real é renderizada pelo React Flow sobre este SVG */}
-      </svg>
-
-      {/* Rótulo da aresta (editável) */}
+      />
       {label && (
         <div
           className="absolute bg-gray-800 border border-gray-600 rounded px-2 py-0.5 text-xs text-gray-200 shadow-lg z-20 cursor-pointer"
@@ -136,7 +107,7 @@ export function AnimatedNarrationEdge({
               value={label}
               onChange={handleLabelChange}
               onKeyDown={handleLabelKeyDown}
-              onBlur={() => setIsLabelEditing(false)}
+              onBlur={handleSaveLabel}
               className="bg-transparent border-none text-xs w-auto focus:ring-0 py-0 px-0 text-gray-200"
               autoFocus
             />
@@ -145,8 +116,6 @@ export function AnimatedNarrationEdge({
           )}
         </div>
       )}
-
-      {/* Badge de tipo de conexão (quando selecionado ou animado) */}
       {isAnimated && (
         <div
           className="absolute bg-crimson/20 border border-crimson/50 text-crimson text-[10px] rounded px-1.5 py-0.5 z-20"
@@ -159,23 +128,19 @@ export function AnimatedNarrationEdge({
   );
 }
 
-// Registrar o tipo de edge customizado para o React Flow
-export const narrationEdgeType = {
-  id: 'narration-edge',
-  ...(AnimatedNarrationEdge as React.ComponentType<{
-    id: string;
-    source: string;
-    target: string;
-    sourceHandle?: string;
-    targetHandle?: string;
-    data: { label?: string; animated?: boolean; style?: Record<string, unknown>; color?: string };
-    markerEnd?: MarkerType;
-    style?: React.CSSProperties;
-    className?: string;
-    label?: string;
-    labelBgPadding?: [number, number];
-    labelBgBorderRadius?: number;
-    labelBgStyle?: React.CSSProperties;
-    labelStyle?: React.CSSProperties;
-  }>),
-};
+export const narrationEdgeType = AnimatedNarrationEdge as React.ComponentType<{
+  id: string;
+  source: string;
+  target: string;
+  sourceHandle?: string;
+  targetHandle?: string;
+  data: { label?: string; animated?: boolean; style?: Record<string, unknown>; color?: string };
+  markerEnd?: any;
+  style?: React.CSSProperties;
+  className?: string;
+  label?: string;
+  labelBgPadding?: [number, number];
+  labelBgBorderRadius?: number;
+  labelBgStyle?: React.CSSProperties;
+  labelStyle?: React.CSSProperties;
+}>;

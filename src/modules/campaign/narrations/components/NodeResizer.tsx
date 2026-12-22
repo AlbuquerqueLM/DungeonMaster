@@ -30,7 +30,7 @@ export function NodeResizer({
   );
 
   const handleMouseMove = useCallback(
-    (e: MouseEvent) => {
+    (e: React.MouseEvent<HTMLDivElement>) => {
       if (!isResizing) return;
       // A largura/altura mínima é de 120px / 80px
       const newWidth = Math.max(120, e.clientX - width + 120);
