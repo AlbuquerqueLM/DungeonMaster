@@ -3,4 +3,4 @@
    ============================================================================ */
 
 export { WorldbuildingPage } from './page';
-export { WorldMapPage } from './world-map/pages/world-map';
+export { WorldMapPage } from './world-map';

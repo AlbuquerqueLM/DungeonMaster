@@ -1,16 +1,24 @@
 /* ============================================================================
-   DungeonMaster — CartographyCanvas (Passo 17/50)
-   Engine cartografica acelerada por GPU (PixiJS v8) para mapas de altissima
-   resolucao com fatiamento em tiles, camera tactica suave, marcador da party
-   e barra de escala dinamica.
+   DungeonMaster — CartographyCanvas (Passo 18/50)
+   Engine cartográfica acelerada por GPU (PixiJS v8) com ferramentas avançadas
+   de navegação, geopolítica e worldbuilding: régua multi-ponto, demarcação de
+   territórios, controle de camadas, pins interativos com status de exploração
+   e vínculo à Wiki de Lugares.
    ============================================================================ */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as PIXI from 'pixi.js';
-import type { Map } from '../../world-map/types';
+import type { Map, MapPin, MapTerritory, MapRoute, MapVertex } from '../../world-map/types';
 import { useWorldMapStore } from '../../world-map/store';
+import { TravelRulerTool } from './TravelRulerTool';
+import { TerritoryTool } from './TerritoryTool';
+import { LayerManager } from './LayerManager';
+import { PinEditor } from './PinEditor';
 
 const TILE_URL_PREFIX = (mapId: string) => `dm-media://maps/${mapId}/tiles/`;
+const TERRITORY_FILL_ALPHA = 0.2;
+
+type ActiveTool = 'none' | 'ruler' | 'territory' | 'pin';
 
 interface CartographyCanvasProps {
   map: Map;
@@ -22,6 +30,9 @@ export function CartographyCanvas({ map, className }: CartographyCanvasProps) {
   const appRef = useRef<PIXI.Application | null>(null);
   const tileContainerRef = useRef<PIXI.Container | null>(null);
   const markerContainerRef = useRef<PIXI.Container | null>(null);
+  const territoryContainerRef = useRef<PIXI.Container | null>(null);
+  const routeContainerRef = useRef<PIXI.Container | null>(null);
+  const rulerContainerRef = useRef<PIXI.Container | null>(null);
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const tickRef = useRef<((t: PIXI.Ticker) => void) | null>(null);
   const [initialized, setInitialized] = useState(false);
@@ -33,6 +44,10 @@ export function CartographyCanvas({ map, className }: CartographyCanvasProps) {
     zoomTo,
     centerOnParty,
     fitToScreen,
+    layerVisibility,
+    travelRuler,
+    saveMapAnnotations,
+    activeMap,
   } = useWorldMapStore((s) => ({
     camera: s.camera,
     setCamera: s.setCamera,
@@ -40,7 +55,17 @@ export function CartographyCanvas({ map, className }: CartographyCanvasProps) {
     zoomTo: s.zoomTo,
     centerOnParty: s.centerOnParty,
     fitToScreen: s.fitToScreen,
+    layerVisibility: s.layerVisibility,
+    toggleLayer: s.toggleLayer,
+    travelRuler: s.travelRuler,
+    territoryTool: s.territoryTool,
+    saveMapAnnotations: s.saveMapAnnotations,
+    activeMap: s.activeMap,
   }));
+
+  const [activeTool, setActiveTool] = useState<ActiveTool>('none');
+  const [selectedPin, setSelectedPin] = useState<MapPin | null>(null);
+  const [showPinEditor, setShowPinEditor] = useState(false);
 
   const tileMetadata = (() => {
     try {
@@ -57,12 +82,7 @@ export function CartographyCanvas({ map, className }: CartographyCanvasProps) {
     }
   })();
 
-  const markers: Array<{
-    x: number;
-    y: number;
-    marker_type: string;
-    label: string;
-  }> = (() => {
+  const markers: MapPin[] = (() => {
     try {
       return JSON.parse(map.markers_json);
     } catch {
@@ -70,10 +90,29 @@ export function CartographyCanvas({ map, className }: CartographyCanvasProps) {
     }
   })();
 
-  const partyMarker = markers.find((m) => m.marker_type === 'party');
+  /* --------------------------------------------------------------------------
+     Teclados de atalho: R = régua, T = território, P = pin
+     -------------------------------------------------------------------------- */
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        setActiveTool(activeTool === 'ruler' ? 'none' : 'ruler');
+      } else if (e.key === 't' || e.key === 'T') {
+        e.preventDefault();
+        setActiveTool(activeTool === 'territory' ? 'none' : 'territory');
+      } else if (e.key === 'p' || e.key === 'P') {
+        e.preventDefault();
+        setActiveTool(activeTool === 'pin' ? 'none' : 'pin');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeTool]);
 
   /* --------------------------------------------------------------------------
-     Inicializacao do PixiJS
+     Inicialização do PixiJS
      -------------------------------------------------------------------------- */
   useEffect(() => {
     if (!containerRef.current || appRef.current) return;
@@ -90,14 +129,22 @@ export function CartographyCanvas({ map, className }: CartographyCanvasProps) {
 
     const tileContainer = new PIXI.Container();
     const markerContainer = new PIXI.Container();
+    const territoryContainer = new PIXI.Container();
+    const routeContainer = new PIXI.Container();
+    const rulerContainer = new PIXI.Container();
     app.stage.addChild(tileContainer);
     app.stage.addChild(markerContainer);
+    app.stage.addChild(territoryContainer);
+    app.stage.addChild(routeContainer);
+    app.stage.addChild(rulerContainer);
     tileContainerRef.current = tileContainer;
     markerContainerRef.current = markerContainer;
+    territoryContainerRef.current = territoryContainer;
+    routeContainerRef.current = routeContainer;
+    rulerContainerRef.current = rulerContainer;
 
     const overlay = document.createElement('div');
-    overlay.className =
-      'dm-map-overlay absolute inset-0 pointer-events-none flex flex-col';
+    overlay.className = 'dm-map-overlay absolute inset-0 pointer-events-none flex flex-col';
     const coords = document.createElement('div');
     coords.className =
       'dm-map-coords self-start ml-4 mt-2 dm-bg-obsidian/80 dm-border-subtle border rounded px-3 py-1 dm-text-xs dm-font-mono dm-text-primary';
@@ -134,7 +181,7 @@ export function CartographyCanvas({ map, className }: CartographyCanvasProps) {
           tileMetadata.total_width_px,
           tileMetadata.total_height_px,
           app.screen.width,
-          app.screen.height,
+          app.screen.height
         );
       }
     });
@@ -150,7 +197,7 @@ export function CartographyCanvas({ map, className }: CartographyCanvasProps) {
             tileMetadata.total_width_px,
             tileMetadata.total_height_px,
             app.screen.width,
-            app.screen.height,
+            app.screen.height
           );
         }
       });
@@ -159,13 +206,16 @@ export function CartographyCanvas({ map, className }: CartographyCanvasProps) {
       appRef.current = null;
       tileContainerRef.current = null;
       markerContainerRef.current = null;
+      territoryContainerRef.current = null;
+      routeContainerRef.current = null;
+      rulerContainerRef.current = null;
       overlayRef.current = null;
       setInitialized(false);
     };
-  }, [map.id, centerOnParty, fitToScreen, zoomTo]);
+  }, [map.id, centerOnParty, fitToScreen, zoomTo, tileMetadata]);
 
   /* --------------------------------------------------------------------------
-     Renderizacao de tiles com viewport culling
+     Renderiza tiles com viewport culling
      -------------------------------------------------------------------------- */
   const renderTiles = useCallback(() => {
     const app = appRef.current;
@@ -199,76 +249,261 @@ export function CartographyCanvas({ map, className }: CartographyCanvasProps) {
 
     const prefix = TILE_URL_PREFIX(map.id);
     const visible = new Set<string>();
+    // Clear existing tiles
+    (container.children as unknown as PIXI.Sprite[]).forEach((c) => {
+      c.texture.destroy(true);
+      container.removeChild(c);
+    });
 
+    // Create tiles for visible area
     for (let row = startRow; row <= endRow; row++) {
       for (let col = startCol; col <= endCol; col++) {
         const key = `${col},${row}`;
         visible.add(key);
-        let sprite = (container.children as unknown as PIXI.Sprite[]).find(
-          (c) => (c as any).userData?.tileKey === key,
-        ) as PIXI.Sprite | undefined;
-        if (!sprite) {
-          const texture = PIXI.Texture.from(
-            `${prefix}tile_${col}_${row}.webp`,
-          );
-          sprite = new PIXI.Sprite(texture);
-          sprite.x = col * tileW;
-          sprite.y = row * tileH;
-          (sprite as any).userData = { tileKey: key };
-          container.addChild(sprite);
-        }
+        const texture = PIXI.Texture.from(`${prefix}tile_${col}_${row}.webp`);
+        const sprite = new PIXI.Sprite(texture);
+        sprite.x = col * tileW;
+        sprite.y = row * tileH;
         container.addChild(sprite);
       }
     }
-
-    ;(container.children as unknown as PIXI.Sprite[]).forEach((c) => {
-      const key = (c as any).userData?.tileKey;
-      if (key && !visible.has(key)) {
-        c.texture.destroy(true);
-        container.removeChild(c);
-      }
-    });
   }, [camera, map.id, tileMetadata]);
 
   /* --------------------------------------------------------------------------
-     Marcador da party (pin animado)
+     Renderiza marcadores (pins) respeitando camadas
      -------------------------------------------------------------------------- */
-  const renderPartyMarker = useCallback(() => {
+  const renderMarkers = useCallback(() => {
     const app = appRef.current;
     const container = markerContainerRef.current;
     if (!app || !container) return;
     container.removeChildren();
 
-    if (partyMarker) {
+    const showParty = layerVisibility.party;
+    const showVisited = layerVisibility.visited;
+    const showUnvisited = layerVisibility.unvisited;
+    const showSecret = layerVisibility.secret_notes;
+
+    const markersToShow = markers.filter((m) => {
+      if (m.marker_type === 'party') return showParty;
+      if (m.discovery_status === 'VISITED') return showVisited;
+      if (m.discovery_status === 'UNKNOWN' && !showSecret) return false;
+      return showUnvisited;
+    });
+
+    markersToShow.forEach((m) => {
+      const isParty = m.marker_type === 'party';
       const pin = new PIXI.Graphics();
-      pin.circle(0, 0, 10).fill({ color: 0xdc2626, alpha: 0.9 });
-      pin.circle(0, 0, 4).fill({ color: 0xffffff });
-      pin.x = partyMarker.x;
-      pin.y = partyMarker.y;
-      pin.pivot.set(10, 10);
+      const color = m.color
+        ? parseInt(m.color.replace('#', ''), 16)
+        : isParty
+          ? 0xdc2626
+          : 0x6b7280;
+      const alpha = m.visible_to_players || showSecret ? 1 : 0.4;
+      pin.circle(0, 0, 8).fill({ color, alpha });
+      pin.circle(0, 0, 4).fill(0xffffff);
+      pin.x = m.x;
+      pin.y = m.y;
+      pin.pivot.set(8, 8);
       pin.eventMode = 'static';
       pin.cursor = 'pointer';
+      pin.on('pointerdown', () => {
+        setSelectedPin(m);
+        setShowPinEditor(true);
+      });
       container.addChild(pin);
-
-      let pulse = 0;
-      const pulseAnim = () => {
-        pulse += 0.05;
-        const scale = 1 + Math.sin(pulse) * 0.15;
-        pin.scale.set(scale);
-      };
-      app.ticker.add(pulseAnim);
-      return () => app.ticker.remove(pulseAnim);
-    }
-  }, [partyMarker, map.id]);
+    });
+  }, [markers, layerVisibility]);
 
   /* --------------------------------------------------------------------------
-     Camera suave (lerp) + reprojecao de tiles
+     Renderiza territórios (polígonos preenchidos)
+     -------------------------------------------------------------------------- */
+  const renderTerritories = useCallback(() => {
+    const app = appRef.current;
+    const container = territoryContainerRef.current;
+    if (!app || !container || !layerVisibility.territories) {
+      container?.removeChildren();
+      return;
+    }
+    container.removeChildren();
+
+    if (!activeMap) return;
+    let territories: MapTerritory[] = [];
+    try {
+      const data = JSON.parse(activeMap.markers_json);
+      if (data.territories && Array.isArray(data.territories)) {
+        territories = data.territories;
+      }
+    } catch {
+      // ignora
+    }
+
+    territories.forEach((t) => {
+      if (t.vertices.length < 3) return;
+      const poly = new PIXI.Graphics();
+      const fillColor = t.fill_color ? parseInt(t.fill_color.replace('#', ''), 16) : 0x00ff00;
+      const borderColor = t.border_color ? parseInt(t.border_color.replace('#', ''), 16) : 0x00ff00;
+      const opacity = t.opacity ?? 0.2;
+      poly.beginFill(fillColor, opacity * TERRITORY_FILL_ALPHA);
+      poly.lineStyle(2, borderColor, 0.8);
+      const v0 = t.vertices[0];
+      if (!v0) return;
+      poly.moveTo(v0.x, v0.y);
+      for (let i = 1; i < t.vertices.length; i++) {
+        const v = t.vertices[i];
+        if (!v) return;
+        poly.lineTo(v.x, v.y);
+      }
+      poly.closePath();
+      container.addChild(poly);
+
+      const cx = t.vertices.reduce((s, v) => s + v.x, 0) / t.vertices.length;
+      const cy = t.vertices.reduce((s, v) => s + v.y, 0) / t.vertices.length;
+      const label = new PIXI.Text(t.name, {
+        fontSize: 10,
+        fill: 0xffffff,
+        stroke: { color: 0x000000, width: 2 },
+      });
+      label.x = cx;
+      label.y = cy;
+      label.anchor.set(0.5);
+      container.addChild(label);
+    });
+  }, [layerVisibility.territories, activeMap]);
+
+  /* --------------------------------------------------------------------------
+     Renderiza rotas salvas (linhas)
+     -------------------------------------------------------------------------- */
+  const renderRoutes = useCallback(() => {
+    const app = appRef.current;
+    const container = routeContainerRef.current;
+    if (!app || !container || !layerVisibility.routes) {
+      container?.removeChildren();
+      return;
+    }
+    container.removeChildren();
+
+    if (!activeMap) return;
+    let routes: MapRoute[] = [];
+    try {
+      const data = JSON.parse(activeMap.markers_json);
+      if (data.saved_routes && Array.isArray(data.saved_routes)) {
+        routes = data.saved_routes;
+      }
+    } catch {
+      // ignora
+    }
+
+    routes.forEach((r) => {
+      if (r.waypoints.length < 2) return;
+      const line = new PIXI.Graphics();
+      line.lineStyle(2, 0xa855f7, 0.6);
+      const rw0 = r.waypoints[0];
+      if (!rw0) return;
+      line.moveTo(rw0.x, rw0.y);
+      for (let i = 1; i < r.waypoints.length; i++) {
+        const wp = r.waypoints[i];
+        if (!wp) return;
+        line.lineTo(wp.x, wp.y);
+      }
+      container.addChild(line);
+
+      r.waypoints.forEach((wp) => {
+        const dot = new PIXI.Graphics();
+        dot.circle(0, 0, 4).fill(0xa855f7);
+        dot.x = wp.x;
+        dot.y = wp.y;
+        container.addChild(dot);
+      });
+    });
+  }, [layerVisibility.routes, activeMap]);
+
+  /* --------------------------------------------------------------------------
+     Renderiza régua de viagem (linhas entre waypoints ativos)
+     -------------------------------------------------------------------------- */
+  const renderRuler = useCallback(() => {
+    const app = appRef.current;
+    const container = rulerContainerRef.current;
+    if (!app || !container || !travelRuler.active) {
+      container?.removeChildren();
+      return;
+    }
+    container.removeChildren();
+
+    const { waypoints } = travelRuler;
+    if (waypoints.length === 0) return;
+
+    for (let i = 1; i < waypoints.length; i++) {
+      const p1 = waypoints[i - 1];
+      const p2 = waypoints[i];
+      if (!p1 || !p2) continue;
+      const line = new PIXI.Graphics();
+      line.lineStyle(2, 0x00ff00, 0.6);
+      line.moveTo(p1!.x, p1!.y);
+      line.lineTo(p2!.x, p2!.y);
+      container.addChild(line);
+    }
+
+    waypoints.forEach((wp) => {
+      const dot = new PIXI.Graphics();
+      dot.circle(0, 0, 5).fill(0xffd700);
+      dot.stroke({ width: 2, color: 0x000000, alpha: 0.8 });
+      dot.x = wp.x;
+      dot.y = wp.y;
+      dot.eventMode = 'static';
+      dot.cursor = 'pointer';
+      container.addChild(dot);
+    });
+
+    if (waypoints.length >= 2 && travelRuler.totalDistance > 0) {
+      const last = waypoints[waypoints.length - 1];
+      if (!last) return;
+      const label = new PIXI.Text(`Total: ${travelRuler.totalDistance.toFixed(1)}`, {
+        fontSize: 12,
+        fill: 0xffd700,
+        stroke: { color: 0x000000, width: 2 },
+      });
+      label.x = last.x + 10;
+      label.y = last.y - 10;
+      label.anchor.set(0.5);
+      container.addChild(label);
+    }
+  }, [travelRuler]);
+
+  /* --------------------------------------------------------------------------
+     HUD
+     -------------------------------------------------------------------------- */
+  const updateHUD = useCallback(() => {
+    if (!overlayRef.current) return;
+    const coordsEl = overlayRef.current.querySelector('.dm-map-coords');
+    const scaleEl = overlayRef.current.querySelector('.dm-map-scale');
+    if (!coordsEl || !scaleEl) return;
+    const cam = camera;
+    let pixelsPerUnit = 10;
+    let unitName = 'km';
+    try {
+      const sc = JSON.parse(map.scale_config_json) as {
+        pixels_per_unit?: number;
+        unit_name?: string;
+      };
+      if (sc.pixels_per_unit) pixelsPerUnit = sc.pixels_per_unit;
+      if (sc.unit_name) unitName = sc.unit_name;
+    } catch {
+      // usa padrões
+    }
+    coordsEl.textContent = `X: ${Math.round(cam.x)}  Y: ${Math.round(cam.y)}  Z: ${(cam.zoom * 100).toFixed(0)}%`;
+    const barMeters = 100;
+    const barPx = barMeters * pixelsPerUnit * cam.zoom;
+    scaleEl.textContent = `${barMeters} ${unitName} ≈ ${Math.round(barPx)}px`;
+  }, [camera, map.scale_config_json]);
+
+  /* --------------------------------------------------------------------------
+     Camera suave (lerp)
      -------------------------------------------------------------------------- */
   useEffect(() => {
     const app = appRef.current;
     if (!app) return;
 
-    const tick = (t: PIXI.Ticker) => {
+    const tick = () => {
       const cam = camera;
       let moved = false;
 
@@ -290,7 +525,6 @@ export function CartographyCanvas({ map, className }: CartographyCanvasProps) {
         app.stage.scale.set(cam.zoom, cam.zoom);
         app.stage.position.set(-cam.x * cam.zoom, -cam.y * cam.zoom);
         renderTiles();
-        renderPartyMarker();
         updateHUD();
       }
     };
@@ -301,37 +535,10 @@ export function CartographyCanvas({ map, className }: CartographyCanvasProps) {
       app.ticker.remove(tick);
       tickRef.current = null;
     };
-  }, [camera, setCamera, renderTiles, renderPartyMarker, updateHUD]);
+  }, [camera, setCamera, renderTiles, updateHUD]);
 
   /* --------------------------------------------------------------------------
-     HUD
-     -------------------------------------------------------------------------- */
-  const updateHUD = useCallback(() => {
-    if (!overlayRef.current) return;
-    const coordsEl = overlayRef.current.querySelector('.dm-map-coords');
-    const scaleEl = overlayRef.current.querySelector('.dm-map-scale');
-    if (!coordsEl || !scaleEl) return;
-    const cam = camera;
-    let pixelsPerUnit = 10;
-    let unitName = 'km';
-    try {
-      const sc = JSON.parse(map.scale_config_json) as {
-        pixels_per_unit?: number;
-        unit_name?: string;
-      };
-      if (sc.pixels_per_unit) pixelsPerUnit = sc.pixels_per_unit;
-      if (sc.unit_name) unitName = sc.unit_name;
-    } catch {
-      // usa padroes
-    }
-    coordsEl.textContent = `X: ${Math.round(cam.x)}  Y: ${Math.round(cam.y)}  Z: ${(cam.zoom * 100).toFixed(0)}%`;
-    const barMeters = 100;
-    const barPx = barMeters * pixelsPerUnit * cam.zoom;
-    scaleEl.textContent = `${barMeters} ${unitName} ≈ ${Math.round(barPx)}px`;
-  }, [camera, map.scale_config_json]);
-
-  /* --------------------------------------------------------------------------
-     Input: zoom (roda do mouse centralizada no cursor) e pan (arrastar)
+     Input: zoom e pan
      -------------------------------------------------------------------------- */
   useEffect(() => {
     const el = containerRef.current;
@@ -356,11 +563,34 @@ export function CartographyCanvas({ map, className }: CartographyCanvasProps) {
       setCamera({ zoom: newZoom });
       panTo(worldXBefore - mx / newZoom, worldYBefore - my / newZoom);
       renderTiles();
-      renderPartyMarker();
+      renderMarkers();
       updateHUD();
     };
 
     const onMouseDown = (e: MouseEvent) => {
+      if (activeTool !== 'none') {
+        if (activeTool === 'pin') {
+          const rect = el.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          const newPin: MapPin = {
+            id: crypto.randomUUID(),
+            label: 'Novo Pin',
+            x,
+            y,
+            marker_type: 'pin',
+            color: '#dc2626',
+            discovery_status: 'UNKNOWN',
+            visible_to_players: true,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          };
+          setSelectedPin(newPin);
+          setShowPinEditor(true);
+        }
+        e.preventDefault();
+        return;
+      }
       if (e.button !== 1 && e.button !== 2) return;
       e.preventDefault();
       isDragging = true;
@@ -380,7 +610,7 @@ export function CartographyCanvas({ map, className }: CartographyCanvasProps) {
       const cam = camera;
       panTo(cam.x - dx / cam.zoom, cam.y - dy / cam.zoom);
       renderTiles();
-      renderPartyMarker();
+      renderMarkers();
       updateHUD();
     };
 
@@ -400,18 +630,104 @@ export function CartographyCanvas({ map, className }: CartographyCanvasProps) {
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseup', onMouseUp);
     };
-  }, [camera, panTo, setCamera, updateHUD, renderTiles, renderPartyMarker]);
+  }, [camera, panTo, setCamera, updateHUD, renderTiles, renderMarkers, activeTool]);
 
   /* --------------------------------------------------------------------------
-     Atualiza tiles quando o mapa muda
+     Atualiza renderização quando o mapa muda
      -------------------------------------------------------------------------- */
   useEffect(() => {
     if (initialized) {
       renderTiles();
-      renderPartyMarker();
+      renderMarkers();
+      renderTerritories();
+      renderRoutes();
+      renderRuler();
       updateHUD();
     }
-  }, [map, initialized, renderTiles, renderPartyMarker, updateHUD]);
+  }, [
+    map,
+    initialized,
+    renderTiles,
+    renderMarkers,
+    renderTerritories,
+    renderRoutes,
+    renderRuler,
+    updateHUD,
+    travelRuler,
+  ]);
+
+  /* --------------------------------------------------------------------------
+     Handlers de salvamento de anotações
+     -------------------------------------------------------------------------- */
+  const handleSaveRoute = useCallback(
+    (name: string, waypoints: MapVertex[], distance: number, hours: number) => {
+      if (!activeMap) return;
+      const newRoute: MapRoute = {
+        id: crypto.randomUUID(),
+        name,
+        waypoints,
+        transport_mode: travelRuler.transportMode,
+        terrain_modifier: travelRuler.terrainModifier,
+        total_distance: distance,
+        estimated_travel_hours: hours,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      let existingRoutes: MapRoute[] = [];
+      if (activeMap) {
+        try {
+          const data = JSON.parse(activeMap.markers_json);
+          if (data.saved_routes && Array.isArray(data.saved_routes)) {
+            existingRoutes = data.saved_routes;
+          }
+        } catch {
+          // ignora
+        }
+      }
+
+      saveMapAnnotations({
+        map_id: activeMap.id,
+        pins: [],
+        territories: [],
+        saved_routes: [...existingRoutes, newRoute],
+      });
+    },
+    [activeMap, travelRuler.transportMode, travelRuler.terrainModifier, saveMapAnnotations]
+  );
+
+  const handleSaveTerritory = useCallback(
+    (
+      name: string,
+      factionName: string,
+      vertices: MapVertex[],
+      fillColor: string,
+      borderColor: string,
+      opacity: number
+    ) => {
+      if (!activeMap) return;
+      const newTerritory: MapTerritory = {
+        id: crypto.randomUUID(),
+        name,
+        ...(factionName ? { faction_name: factionName } : {}),
+        fill_color: fillColor,
+        border_color: borderColor,
+        opacity,
+        vertices,
+        visible_to_players: true,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      saveMapAnnotations({
+        map_id: activeMap.id,
+        pins: [],
+        territories: [newTerritory],
+        saved_routes: [],
+      });
+    },
+    [activeMap, saveMapAnnotations]
+  );
 
   /* --------------------------------------------------------------------------
      JSX
@@ -420,34 +736,100 @@ export function CartographyCanvas({ map, className }: CartographyCanvasProps) {
     <div
       ref={containerRef}
       className={[
-        'dm-bg-obsidian dm-border-subtle border rounded-lg overflow-hidden relative w-full h-full',
+        'dm-bg-obsidian dm-border-subtle relative h-full w-full overflow-hidden rounded-lg border',
         className,
       ]
         .filter(Boolean)
         .join('')}
     >
       {!initialized && tileMetadata ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center dm-bg-slate/50">
-          <div className="dm-text-muted dm-text-sm animate-pulse">
-            Carregando mapa...
-          </div>
+        <div className="dm-bg-slate/50 absolute inset-0 flex flex-col items-center justify-center">
+          <div className="dm-text-muted dm-text-sm animate-pulse">Carregando mapa...</div>
         </div>
       ) : null}
       {!tileMetadata ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <div className="dm-bg-elevated dm-border-subtle border rounded-lg p-6 text-center">
-            <div className="dm-text-muted dm-text-sm">
-              Sem tiles de mapa disponiveis.
-            </div>
+          <div className="dm-bg-elevated dm-border-subtle rounded-lg border p-6 text-center">
+            <div className="dm-text-muted dm-text-sm">Sem tiles de mapa disponíveis.</div>
             <button
               onClick={centerOnParty}
-              className="mt-3 dm-bg-interactive dm-border-subtle border rounded px-3 py-1 dm-text-xs dm-text-primary"
+              className="dm-bg-interactive dm-border-subtle dm-text-xs dm-text-primary mt-3 rounded border px-3 py-1"
             >
               Centralizar na Party
             </button>
           </div>
         </div>
       ) : null}
+
+      {layerVisibility && (
+        <div className="absolute right-4 top-4 z-50">
+          <LayerManager />
+        </div>
+      )}
+
+      {activeTool === 'ruler' && (
+        <div className="absolute left-4 top-4 z-50">
+          <TravelRulerTool
+            mapWidth={tileMetadata?.total_width_px || 0}
+            mapHeight={tileMetadata?.total_height_px || 0}
+            onWaypointsChange={() => {}}
+            onSaveRoute={handleSaveRoute}
+          />
+        </div>
+      )}
+      {activeTool === 'territory' && (
+        <div className="absolute left-4 top-4 z-50">
+          <TerritoryTool
+            mapWidth={tileMetadata?.total_width_px || 0}
+            mapHeight={tileMetadata?.total_height_px || 0}
+            onVerticesChange={() => {}}
+            onSaveTerritory={handleSaveTerritory}
+          />
+        </div>
+      )}
+      {activeTool === 'pin' && (
+        <div className="absolute left-4 top-4 z-50">
+          <div className="dm-bg-obsidian dm-border-subtle rounded-lg border p-3">
+            <div className="dm-text-xs dm-text-muted">Modo: Adicionar Pin</div>
+            <div className="dm-text-[10px] dm-text-muted mt-1">
+              Clique no mapa para adicionar um pin
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showPinEditor && selectedPin && (
+        <div className="absolute left-1/2 top-4 z-50 w-96 -translate-x-1/2">
+          <PinEditor
+            pin={selectedPin}
+            onSave={(updatedPin) => {
+              if (!activeMap) return;
+              let existingPins: MapPin[] = [];
+              try {
+                existingPins = JSON.parse(activeMap.markers_json);
+              } catch {
+                // ignora
+              }
+              const updatedPins = existingPins.map((m) =>
+                m.id === updatedPin.id ? updatedPin : m
+              );
+              saveMapAnnotations({
+                map_id: activeMap.id,
+                pins: updatedPins,
+                territories: [],
+                saved_routes: [],
+              });
+              setSelectedPin(null);
+              setShowPinEditor(false);
+            }}
+            onClose={() => {
+              setSelectedPin(null);
+              setShowPinEditor(false);
+            }}
+            availableLocations={[]}
+          />
+        </div>
+      )}
     </div>
   );
 }

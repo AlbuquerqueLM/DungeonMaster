@@ -14,6 +14,9 @@ import { withModuleErrorBoundary } from './ModuleErrorBoundary';
 import type { NavTabId } from '@core/navigation';
 import { NarrationCanvasPage } from '@modules/campaign/narrations';
 import { CharacterSheetPage } from '@modules/campaign/spreadsheets/components';
+import { LocationsPage } from '@modules/worldbuilding/pages/locations';
+import { NpcsPage } from '@modules/worldbuilding/pages/npcs';
+import { GridsPage } from '@modules/worldbuilding/pages/grids';
 
 /* ============================================================================
    Placeholder views para cada aba (scaffolding Passo 05/50).
@@ -81,33 +84,15 @@ function RegionalMapsView() {
 }
 
 function LocationsView() {
-  return (
-    <EmptyState
-      icon="🏘️"
-      title="Lugares"
-      description="Wiki de lugares com governo, economia, descrição e narração de chegada."
-    />
-  );
+  return <LocationsPage />;
 }
 
 function NpcsView() {
-  return (
-    <EmptyState
-      icon="🧝"
-      title="NPCs"
-      description="Wiki de NPCs com traços de personalidade, motivações e Q&A de diálogos."
-    />
-  );
+  return <NpcsPage />;
 }
 
 function GridsView() {
-  return (
-    <EmptyState
-      icon="🔲"
-      title="Grids Táticos"
-      description="Grids táticos para combate com posicionamento de tokens e medição de distâncias."
-    />
-  );
+  return <GridsPage />;
 }
 
 function CurrentBattleView() {

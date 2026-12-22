@@ -1,7 +1,10 @@
 pub mod campaign;
 pub mod combat;
+pub mod combat_asset;
 pub mod cartography;
 pub mod live_session;
+pub mod location;
+pub mod npc;
 pub mod rule_system;
 pub mod narration;
 pub mod quest;
@@ -26,10 +29,13 @@ pub fn domain_modules() -> Vec<&'static str> {
         combat::CombatModule.name(),
         cartography::CartographyModule.name(),
         live_session::LiveSessionModule.name(),
+        location::LocationModule.name(),
+        npc::NpcModule.name(),
         rule_system::RuleSystemModule.name(),
         narration::NarrationModule.name(),
         quest::QuestModule.name(),
         spreadsheet::SpreadsheetModule.name(),
         character_sheet::CharacterSheetModule.name(),
+        combat_asset::CombatAssetModule.name(),
     ]
 }

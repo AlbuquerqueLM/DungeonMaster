@@ -1,0 +1,95 @@
+/* ============================================================================
+   DungeonMaster — Mapa de Grids Táticos Barrel (Passo 22/50)
+   ============================================================================ */
+
+export type {
+  WorldMap,
+  WorldMapSummary,
+  WorldMapType,
+  WorldTileMetadata,
+  WorldScaleConfig,
+  GridConfig,
+  GridType,
+  ExplorationMode,
+  AmbientLight,
+  ScaleUnit,
+  GRID_TYPES,
+  EXPLORATION_MODES,
+  AMBIENT_LIGHTS,
+  SCALE_UNITS,
+  DEFAULT_GRID_CONFIG,
+  CreateTacticalGridCommand,
+  CreateTacticalGridResponse,
+  UpdateGridConfigCommand,
+  UpdateGridConfigResponse,
+  UploadTacticalGridCommand,
+  UploadTacticalGridResponse,
+  DuplicateTacticalGridCommand,
+  DuplicateTacticalGridResponse,
+  ListTacticalGridsFilters,
+  ListTacticalGridsResponse,
+  // Fog of War / paredes vetoriais / fontes de luz (Passo 23/50)
+  WallType,
+  WALL_TYPES,
+  DoorState,
+  DOOR_STATES,
+  LightTransportMode,
+  LIGHT_TRANSPORT_MODES,
+  LightAnimation,
+  LIGHT_ANIMATIONS,
+  WallSegment,
+  LightSource,
+  FogOfWarConfig,
+  DEFAULT_FOG_OF_WAR_CONFIG,
+  ListWallSegmentsCommand,
+  ListWallSegmentsResponse,
+  CreateWallSegmentCommand,
+  CreateWallSegmentResponse,
+  UpdateWallSegmentCommand,
+  UpdateWallSegmentResponse,
+  DeleteWallSegmentCommand,
+  DeleteWallSegmentResponse,
+  ListLightSourcesCommand,
+  ListLightSourcesResponse,
+  CreateLightSourceCommand,
+  CreateLightSourceResponse,
+  UpdateLightSourceCommand,
+  UpdateLightSourceResponse,
+  DeleteLightSourceCommand,
+  DeleteLightSourceResponse,
+  UpdateGridFogAndLightingCommand,
+  UpdateGridFogAndLightingResponse,
+} from './types';
+
+export {
+  listTacticalGrids,
+  getTacticalGrid,
+  createTacticalGrid,
+  uploadTacticalGrid,
+  updateTacticalGridConfig,
+  duplicateTacticalGrid,
+  deleteTacticalGrid,
+  listAllMaps,
+  // Fog of War — paredes
+  listWallSegments,
+  createWallSegment,
+  updateWallSegment,
+  deleteWallSegment,
+  // Fog of War — luzes
+  listLightSources,
+  createLightSource,
+  updateLightSource,
+  deleteLightSource,
+  // Fog of War — configuração global
+  updateGridFogAndLighting,
+} from './ipc';
+
+export { useGridStore } from './store';
+
+export {
+  GridCatalog,
+  GridEditorCanvas,
+  GridConfigPanel,
+  GridAlignmentTool,
+  GridsVaultPage,
+} from './components';

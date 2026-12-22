@@ -11,11 +11,17 @@ use error::AppError;
 use infrastructure::database::DatabasePool;
 use infrastructure::storage::StorageManager;
 use infrastructure::telemetry::init_telemetry;
+use presentation::asset_commands;
+use presentation::battle_commands;
 use presentation::campaign_commands;
 use presentation::commands;
+use presentation::grid_commands;
+use presentation::location_commands;
 use presentation::map_commands;
 use presentation::media_protocol;
 use presentation::narration_commands;
+use presentation::npc_commands;
+use presentation::asset_commands;
 use presentation::quest_commands;
 use presentation::spreadsheet_commands;
 
@@ -77,6 +83,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             commands::open_data_folder,
             commands::get_supported_rule_systems,
             commands::get_system_metadata,
+            asset_commands::list_combat_assets,
+            asset_commands::get_combat_asset,
+            asset_commands::create_combat_asset,
+            asset_commands::update_combat_asset,
+            asset_commands::delete_combat_asset,
             campaign_commands::create_campaign,
             campaign_commands::list_campaigns,
             campaign_commands::get_campaign_by_id,
@@ -118,6 +129,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             map_commands::update_map_scale_config,
             map_commands::update_party_position,
             map_commands::delete_map,
+            map_commands::save_map_annotations,
+            map_commands::list_regional_maps,
+            map_commands::create_regional_map,
+            map_commands::link_map_to_location,
+            map_commands::update_map_metadata,
+            map_commands::update_grid_fog_and_lighting,
+            map_commands::list_wall_segments,
+            map_commands::create_wall_segment,
+            map_commands::update_wall_segment,
+            map_commands::delete_wall_segment,
+            map_commands::list_light_sources,
+            map_commands::create_light_source,
+            map_commands::update_light_source,
+            map_commands::delete_light_source,
             quest_commands::list_quests,
             quest_commands::get_quest,
             quest_commands::get_quest_details,
@@ -128,6 +153,38 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             quest_commands::quick_create_quest,
             quest_commands::resolve_quest_outcome,
             quest_commands::delete_quest,
+            location_commands::list_locations_tree,
+            location_commands::list_locations_flat,
+            location_commands::get_location,
+            location_commands::create_location,
+            location_commands::update_location,
+            location_commands::delete_location,
+            location_commands::get_location_details,
+            npc_commands::list_npcs,
+            npc_commands::get_npc,
+            npc_commands::create_npc,
+            npc_commands::update_npc,
+            npc_commands::delete_npc,
+            npc_commands::get_npc_details,
+            grid_commands::list_tactical_grids,
+            grid_commands::get_tactical_grid,
+            grid_commands::create_tactical_grid,
+            grid_commands::upload_tactical_grid,
+            grid_commands::update_tactical_grid_config,
+            grid_commands::duplicate_tactical_grid,
+            grid_commands::delete_tactical_grid,
+            grid_commands::list_all_maps,
+            asset_commands::list_combat_assets,
+            asset_commands::get_combat_asset,
+            asset_commands::create_combat_asset,
+            asset_commands::update_combat_asset,
+            asset_commands::delete_combat_asset,
+            asset_commands::batch_import_combat_assets,
+            battle_commands::get_active_battle_state,
+            battle_commands::move_combatant_token,
+            battle_commands::toggle_battle_door,
+            battle_commands::add_combatant_to_active_battle,
+            battle_commands::remove_combatant_from_battle,
         ])
         .setup(move |_app| {
             // Registra e loga os módulos de domínio carregados (DDD).

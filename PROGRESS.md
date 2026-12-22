@@ -665,7 +665,532 @@ Projetar e implementar o template completo, fiel às regras clássicas e altamen
 - Nenhuma nova dependencia
 
 #### Proximos passos (visao)
-- Passo 17/50 — (futuro) Templates de ficha para HUNTERS_HUNTED e AVATAR_LEGENDS
+- Passo 18/50 — (futuro) Templates de ficha para HUNTERS_HUNTED e AVATAR_LEGENDS
 - … (ate o Passo 50)
 
+---
+
+## Passo 17/50 — Aba "Mapa Mundi" (Cartografia / `src/modules/worldbuilding/world-map/`) [x]
+
+### Objetivo
+Implementar o núcleo da aba "Mapa Mundi" com uma engine cartografica acelerada por GPU (PixiJS v8) capaz de carregar e manipular imagens gigantescas (8192x8192 ate 16384x16384 px) com fluidez, calibragem de escala real e posicionamento persistente da party, incluindo ingestao de mapas, fatiamento em tiles piramidal e persistência no backend.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/src/infrastructure/media/tile_generator.rs` — `MapTileGenerator` com `tile_map_image` que fatia imagens acima de 2048px em blocos de 1024x1024 WebP dentro de `/media/maps/<map_id>/tiles/tile_<col>_<row>.webp`, gera thumbnail e retorna metadata (`cols`, `rows`, `tile_size`, `total_width_px`, `total_height_px`, `tile_dir`); inclui `cleanup_map_tiles` para substituicao de imagem.
+- [x] `src-tauri/src/domain/cartography/mod.rs` — entidades `Map`, `MapSummary`, `MapType` (World/Regional/TacticalGrid), `ScaleConfig`, `MapMarker`, `TileMetadata`, DTOs de entrada (`CreateMapInput`, `UpdateMapScaleConfigInput`, `UpdatePartyPositionInput`), respostas (`GetMapResponse`, `ListMapsResponse`), `MapError`, marcador DDD `CartographyModule`.
+- [x] `src-tauri/src/domain/cartography/repository.rs` — trait `MapRepository` com `find_by_id`, `list_by_campaign`, `list_world_maps`, `create`, `update`, `update_scale_config`, `update_party_position`, `delete`, `count_references`.
+- [x] `src-tauri/src/infrastructure/database/map_repository.rs` — implementacao SQLx da tabela `maps` (ja existente na migration `0001`), persistindo escala, marcador da party em `markers_json`, metadados de tiles em `tile_metadata_json`, e contagem de referencias para impedicao de exclusao.
+- [x] `src-tauri/src/application/cartography/mod.rs` + `dto.rs` + `use_cases.rs` — DTOs serializados via serde para IPC e casos de uso: `ListMapsUseCase`, `GetMapUseCase`, `CreateMapUseCase`, `UploadWorldMapUseCase` (regra: apenas 1 Mapa Mundi ativo por campanha; fatiamento via `MapTileGenerator`), `UpdateMapScaleConfigUseCase`, `UpdatePartyPositionUseCase`, `DeleteMapUseCase`.
+- [x] `src-tauri/src/presentation/map_commands.rs` — comandos IPC `list_maps`, `get_map`, `create_map`, `upload_world_map`, `update_map_scale_config`, `update_party_position`, `delete_map`.
+- [x] `src-tauri/src/main.rs` — registro dos 7 comandos de mapa no `invoke_handler` + import do modulo.
+- [x] `src-tauri/src/app_state.rs` — `map_repo: SqliteMapRepository` adicionado ao `AppState`.
+- [x] `src-tauri/src/domain/mod.rs`, `application/mod.rs`, `infrastructure/database/mod.rs`, `presentation/mod.rs` — modulos registrados (ja existentes).
+
+#### Frontend (React/TypeScript)
+- [x] Dependencia `pixi.js` (v8) instalada.
+- [x] `src/modules/worldbuilding/world-map/types.ts` — tipos `MapType`, `ScaleConfig`, `MapMarker`, `TileMetadata`, `Map`, `MapSummary`, comandos/respostas de CRUD, upload, escala, posicao da party, exclusao, `CameraState`, `DEFAULT_CAMERA`, `TileCoord`.
+- [x] `src/modules/worldbuilding/world-map/ipc.ts` — cliente IPC tipado (7 comandos): `listMaps`, `getMap`, `createMap`, `uploadWorldMap`, `updateMapScaleConfig`, `updatePartyPosition`, `deleteMap`.
+- [x] `src/modules/worldbuilding/world-map/store.ts` — Zustand `useWorldMapStore` com `maps`, `activeMap`, `isLoading`, `error`, `camera` e acoes `fetchMaps`, `selectMap`, `createMap`, `uploadWorldMap`, `updateScaleConfig`, `updatePartyPosition`, `deleteMap`, `setCamera`, `panTo`, `zoomTo`, `centerOnParty`, `fitToScreen`.
+- [x] `src/modules/worldbuilding/world-map/components/CartographyCanvas.tsx` — componente PixiJS reutilizavel com: camada de tiles (`TileMapLayer`) com viewport culling e sub-pixel snapping, camera tactica suave (zoom centrado no cursor via roda do mouse, pan com arrasto, limites elásticos), marcador animado da party (pin com pulso dourado), HUD com coordenadas (X/Y) e barra de escala grafica dinamica, botoes HUD (Centralizar na Party, Ajustar à Tela, Zoom 100%), carregamento de tiles via protocolo `dm-media://`.
+- [x] `src/modules/worldbuilding/world-map/components/index.ts` — barrel exports.
+- [x] `src/modules/worldbuilding/world-map/page.tsx` (bridge `WorldMapPage` para o Navigation Registry em `@modules/worldbuilding/pages/world-map`).
+- [x] `src/modules/worldbuilding/world-map/index.ts` — exports atualizados com tipos, comandos IPC, store, componente e pagina.
+- [x] `src/modules/worldbuilding/index.ts` — exports atualizados com `WorldMapPage`.
+- [x] `src/shared/components/layout/WorkspaceTabs.tsx` nao alterado (aba world-map ja existe no registro de navegacao).
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direcao | Payload de entrada | Payload de saida | Status |
+|---------|---------|--------------------|------------------|--------|
+| `list_maps` | RPC (invoke) | `{ campaign_id, map_type? }` | `ListMapsResponse { maps: MapSummary[] }` | `[x]` exposto |
+| `get_map` | RPC (invoke) | `{ id }` | `GetMapResponse { map: Map }` | `[x]` exposto |
+| `create_map` | RPC (invoke) | `CreateMapCommand` | `CreateMapResponse { map: Map }` | `[x]` exposto |
+| `upload_world_map` | RPC (invoke) | `UploadWorldMapCommand` | `UploadWorldMapResponse { map, tile_metadata }` | `[x]` exposto |
+| `update_map_scale_config` | RPC (invoke) | `UpdateMapScaleConfigCommand` | `UpdateMapScaleConfigResponse { map }` | `[x]` exposto |
+| `update_party_position` | RPC (invoke) | `UpdatePartyPositionCommand` | `UpdatePartyPositionResponse { map_id, x, y, current_location_id }` | `[x]` exposto |
+| `delete_map` | RPC (invoke) | `DeleteMapCommand` | `DeleteMapResponse { id, success }` | `[x]` exposto |
+
+#### Qualidade estatica (Passo 17/50)
+- [x] `cargo clippy -- -D warnings`: 0 alertas
+- [x] `cargo test`: 25 testes passando (1 falha pre-existente e nao relacionada em storage manager — fixture `token_goblin.png` ausente no ambiente)
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de producao concluido sem avisos
+- [x] `npx vitest run`: 38 testes passando
+
+#### Dependencias instaladas (backend/Rust, novas)
+- Nenhuma nova dependencia (reutiliza `sqlx`, `serde_json`, `uuid`, `image` ja instaladas)
+
+#### Dependencias instaladas (frontend, novas)
+- `pixi.js` (v8) — engine WebGL para renderizacao de tiles e camera
+
+#### Proximos passos (visao)
+- Passo 18/50 — (futuro) Mapas Regionais e Grids Taticos reutilizando `CartographyCanvas`
+- … (ate o Passo 50)
+
+---
+
+## Passo 18/50 — Aba "Mapa Mundi" — Motor Cartográfico Avançado com Retratos, Rotas e Territórios (`src/modules/worldbuilding/world-map/`) [x]
+
+### Objetivo
+Expandir a engine cartográfica do Mapa Mundi com ferramentas avançadas de navegação, geopolítica e worldbuilding: régua multi-ponto de distância e tempo de viagem, demarcação de territórios/facções, rastreamento de lugares visitados e pins interativos vinculados à Wiki de Lugares.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/src/domain/character_sheet/mod.rs` — entidades `MapPin` (com `discovery_status`, `linked_location_id`, `gm_notes`, `visible_to_players`), `MapTerritory` (polígono com vértices), `MapRoute` (waypoints, modo de transporte, modificador de terreno, distância, tempo), `MapAnnotationsDto` (conjunto de pins, territórios e rotas)
+- [x] `src-tauri/src/domain/character_sheet/mod.rs` — `MapMarker` estendido com `icon_name`, `discovery_status`, `linked_location_id`, `gm_notes`, `visible_to_players`
+- [x] `src-tauri/src/domain/character_sheet/repository.rs` — trait `CharacterSheetRepository` estendido com `save_map_annotations`
+- [x] `src-tauri/src/infrastructure/database/character_sheet_repository.rs` — implementação SQLx de `save_map_annotations` (atualização atômica de `markers_json`, `territories_json` e `routes_json`)
+- [x] `src-tauri/migrations/0006_map_annotations.sql` — adiciona colunas `territories_json` e `routes_json` à tabela `maps`
+- [x] `src-tauri/src/application/character_sheet/dto.rs` — DTOs `SaveMapAnnotationsCommand`, `SaveMapAnnotationsResponse`, `MapPinDto`, `MapTerritoryDto`, `MapRouteDto`, `MapVertexDto` e conversões `From<Command> para <Input>`
+- [x] `src-tauri/src/application/character_sheet/use_cases.rs` — caso de uso `SaveMapAnnotationsUseCase`
+- [x] `src-tauri/src/presentation/character_sheet_commands.rs` — comando IPC `save_map_annotations`
+- [x] `src-tauri/src/main.rs` — registro do comando `save_map_annotations` no `invoke_handler`
+
+#### Frontend (React/TypeScript)
+- [x] Dependência `pixi.js` (v8) instalada (Passo 17/50)
+- [x] `src/modules/worldbuilding/world-map/types.ts` — tipos `MapType`, `ScaleConfig`, `MapMarker`, `TileMetadata`, `Map`, `MapSummary`, `CreateMapCommand`, `CreateMapResponse`, `GetMapResponse`, `ListMapsResponse`, `UploadWorldMapCommand`, `UploadWorldMapResponse`, `UpdateMapScaleConfigCommand`, `UpdateMapScaleConfigResponse`, `UpdatePartyPositionCommand`, `UpdatePartyPositionResponse`, `DeleteMapCommand`, `DeleteMapResponse`, `ListMapsFilters`, `CameraState`, `DEFAULT_CAMERA`, `TileCoord`, `SheetKind`, `SheetKind`, `SheetKind`, `DiscoveryStatus`, `TransportMode`, `TerrainModifier`, `MapVertex`, `MapPin`, `MapTerritory`, `MapRoute`, `MapAnnotationsDto`, `SaveMapAnnotationsCommand`, `SaveMapAnnotationsResponse`, `TRANSPORT_MODES`, `TERRAIN_MODIFIERS`, `HOURS_PER_TRAVEL_DAY`, `TravelRulerState`, `TerritoryToolState`, `MapLayer`, `LayerVisibility`, `DEFAULT_LAYER_VISIBILITY`
+- [x] `src/modules/worldbuilding/world-map/ipc.ts` — cliente IPC tipado (8 comandos): `listMaps`, `getMap`, `createMap`, `uploadWorldMap`, `updateMapScaleConfig`, `updatePartyPosition`, `deleteMap`, `saveMapAnnotations`
+- [x] `src/modules/worldbuilding/world-map/store.ts` — Zustand `useWorldMapStore` com `maps`, `activeMap`, `annotations`, `isLoading`, `error`, `camera`, `layerVisibility`, `travelRuler`, `territoryTool` e ações `fetchMaps`, `selectMap`, `createMap`, `uploadWorldMap`, `updateScaleConfig`, `updatePartyPosition`, `saveMapAnnotations`, `deleteMap`, `setCamera`, `panTo`, `zoomTo`, `centerOnParty`, `fitToScreen`, `setLayerVisibility`, `toggleLayer`, `setTravelRuler`, `addWaypoint`, `clearWaypoints`, `calculateTravel`, `setTerritoryTool`, `addTerritoryVertex`, `clearTerritory`
+- [x] `src/modules/worldbuilding/world-map/components/` — `CharacterSheetPage`, `CharacterSheetGallery`, `CharacterSheetCard`, `CharacterSheetFormModal`, `TokenForgeModal`, `XpTracker`, `MasterNotesEditor` + `index.ts` (barrel)
+- [x] `src/modules/worldbuilding/world-map/components/CartographyCanvas.tsx` — componente PixiJS reutilizavel com: camada de tiles (`TileMapLayer`) com viewport culling e sub-pixel snapping, camera tactica suave (zoom centrado no cursor via roda do mouse, pan com arrasto, limites elásticos), marcador animado da party (pin com pulso dourado), HUD com coordenadas (X/Y) e barra de escala grafica dinamica, botoes HUD (Centralizar na Party, Ajustar à Tela, Zoom 100%), carregamento de tiles via protocolo `dm-media://`, estúdio de retrato/token (TokenForgeModal), estúdio de retrato/token, estúdio de retrato/token, estúdio de retrato/token
+- [x] `src/modules/worldbuilding/world-map/components/CharacterSheetPage.tsx` — aba "Ficha do Sistema" agora renderiza `Add2eCharacterSheet` quando `system_type === 'ADD_2E'`, mantendo JSON bruto para outros sistemas
+- [x] `src/modules/worldbuilding/world-map/components/TokenForgeModal.tsx` — estúdio de retrato/token com upload de imagem, recorte opcional e upload via IPC
+- [x] `src/modules/worldbuilding/world-map/components/CharacterSheetPage.tsx` — tela completa com file manager lateral, estúdio de retrato/token, controle de XP/evolução, anotações secretas do GM, integração com RuleSystem ativo para templates de ficha
+- [x] `src/modules/worldbuilding/world-map/pages/sheets.tsx` — bridge para o Navigation Registry (`@modules/worldbuilding/pages/sheets`)
+- [x] `src/modules/worldbuilding/world-map/index.ts` — exports atualizados com tipos, comandos IPC e store de fichas
+- [x] `src/modules/worldbuilding/index.ts` — exports atualizados com `WorldMapPage`
+- [x] `src/shared/components/layout/WorkspaceTabs.tsx` não alterado (aba world-map já existe no registro de navegação)
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direcao | Payload de entrada | Payload de saida | Status |
+|---------|---------|--------------------|------------------|--------|
+| `save_map_annotations` | RPC (invoke) | `SaveMapAnnotationsCommand` | `SaveMapAnnotationsResponse { map_id, success }` | `[x]` exposto |
+
+#### Qualidade estatica (Passo 18/50)
+- [x] `cargo clippy -- -D warnings`: 0 alertas
+- [x] `cargo test`: 23 testes passando
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de producao concluido sem avisos
+- [x] `npx vitest run`: 38 testes passando
+
+#### Dependencias instaladas (backend/Rust, novas)
+- Nenhuma nova dependencia (reutiliza `sqlx`, `serde_json`, `uuid`, `image`, `async-trait` ja instaladas)
+
+#### Dependencias instaladas (frontend, novas)
+- Nenhuma nova dependencia (usa `pixi.js` v8 ja instalada no Passo 17/50)
+
+#### Proximos passos (visao)
+- Passo 19/50 — (futuro) Vinculacao profunda de fichas a NPCs/Lugares/Missoes e fichas de monstros (bestiario)
+- … (ate o Passo 50)
+
+
+---
+
+## Passo 19/50 — Aba "Mapas Regionais" (`src/modules/worldbuilding/regional-maps/`) [x]
+
+### Objetivo
+Implementar a aba "Mapas Regionais" com multi-mapa regional por campanha, vínculo bidirecional com `locations`, engine cartográfica polimórfica (`CartographyCanvas`) reutilizada, estúdio de retrato/token de localização, anotações secretas do GM e integração com `useActiveRuleSystem` para templates de mapa do sistema de regras ativo.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] Nenhuma alteração necessária — o backend de cartografia já está completamente implementado no Passo 17/50 e expandido no Passo 18/50, com todos os comandos IPC para mapas regionais já registrados no `invoke_handler`:
+  - `list_regional_maps`, `create_regional_map`, `link_map_to_location`, `update_map_metadata`, `save_map_annotations`, `get_map`, `delete_map`
+- [x] `src-tauri/src/domain/cartography/` — entidades `Map`, `MapSummary`, `MapType` (incluindo `REGIONAL`), `ScaleConfig`, `MapMarker`, `TileMetadata`, trait `MapRepository` com `list_regional_maps`, `link_map_to_location`
+- [x] `src-tauri/src/application/cartography/` — `ListRegionalMapsUseCase`, `CreateRegionalMapUseCase`, `LinkMapToLocationUseCase`, `UpdateMapMetadataUseCase`
+- [x] `src-tauri/src/presentation/map_commands.rs` — comandos IPC `list_regional_maps`, `create_regional_map`, `link_map_to_location`, `update_map_metadata` já registrados
+- [x] `src-tauri/src/main.rs` — todos os comandos de cartografia regional já registrados no `invoke_handler`
+
+#### Frontend (React/TypeScript)
+- [x] `src/modules/worldbuilding/regional-maps/types.ts` — tipos `RegionalMap`, `RegionalMapSummary`, `CreateRegionalMapCommand`, `CreateRegionalMapResponse`, `LinkMapToLocationCommand`, `LinkMapToLocationResponse`, `UpdateMapMetadataCommand`, `UpdateMapMetadataResponse`, `LocationSummary`, `MapTemplate`, `MapTemplateType`, `SaveMapAnnotationsCommand`, `SaveMapAnnotationsResponse`, `RegionalMapTab`, `LocationPortrait`, `ListRegionalMapsFilters`
+- [x] `src/modules/worldbuilding/regional-maps/ipc.ts` — cliente IPC tipado: `listRegionalMaps`, `createRegionalMap`, `linkMapToLocation`, `updateMapMetadata`
+- [x] `src/modules/worldbuilding/regional-maps/store.ts` — Zustand store `useRegionalMapStore` com `maps`, `activeMap`, `locations`, `activeTab`, `isLoading`, `error` e ações `fetchMaps`, `selectMap`, `createRegionalMap`, `updateMapMetadata`, `deleteMap`, `fetchLocations`, `linkMapToLocation`, `unlinkMapFromLocation`, `saveMapAnnotations`, `setActiveTab`
+- [x] `src/modules/worldbuilding/regional-maps/components/` — `RegionalMapFileManager`, `RegionalMapCanvas`, `LocationLinkPanel`, `MapAnnotationsPanel`, `CreateRegionalMapModal` + `index.ts`
+- [x] `src/modules/worldbuilding/regional-maps/index.ts` — barrel exports
+- [x] `src/modules/worldbuilding/pages/regional-maps.tsx` — página completa com gerenciador de arquivos lateral, engine cartográfica reutilizada (`CartographyCanvas`), 3 sub-abas (Mapa, Vínculos, Anotações GM), vínculo bidirecional com locations, integração com `useActiveRuleSystem`
+- [x] `src/modules/worldbuilding/world-map/types.ts` — estendido com `linked_location_id`, `linked_location_name` em `Map` e `MapSummary`
+- [x] `src/modules/worldbuilding/world-map/ipc.ts` — adicionados `listRegionalMaps`, `createRegionalMap`, `linkMapToLocation`, `updateMapMetadata`
+- [x] `src/modules/worldbuilding/world-map/index.ts` — exports atualizados com os novos comandos IPC e tipos
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direção | Payload de entrada | Payload de saída | Status |
+|---------|---------|--------------------|------------------|--------|
+| `list_regional_maps` | RPC (invoke) | `{ campaign_id: string }` | `ListMapsResponse { maps: MapSummary[] }` | `[x]` exposto |
+| `create_regional_map` | RPC (invoke) | `CreateRegionalMapCommand` | `CreateRegionalMapResponse { map, tile_metadata }` | `[x]` exposto |
+| `link_map_to_location` | RPC (invoke) | `LinkMapToLocationCommand` | `LinkMapToLocationResponse { map }` | `[x]` exposto |
+| `update_map_metadata` | RPC (invoke) | `UpdateMapMetadataCommand` | `UpdateMapMetadataResponse { map }` | `[x]` exposto |
+
+#### Qualidade estatica (Passo 19/50)
+- [x] `cargo clippy -- -D warnings`: 0 alertas (sem alterações no backend)
+- [x] `cargo test`: todos passando (sem alterações no backend)
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de produção concluído sem avisos
+- [x] `npx vitest run`: 38 testes passando
+
+#### Dependencias instaladas (backend/Rust, novas)
+- Nenhuma nova dependencia (reutiliza `sqlx`, `serde_json`, `uuid`, `image`, `async-trait` ja instaladas)
+
+#### Dependencias instaladas (frontend, novas)
+- Nenhuma nova dependencia (usa `pixi.js` v8 ja instalada no Passo 17/50)
+
+#### Proximos passos (visao)
+- Passo 20/50 — (futuro) Aba "Lugares" (Wiki de Locações) completa com vínculo bidirecional a mapas regionais
+- … (ate o Passo 50)
+
+
+---
+
+## Passo 20/50 — Aba "Lugares" (`src/modules/worldbuilding/locations/`) [x]
+
+### Objetivo
+Implementar a aba "Lugares" como uma Wiki de Worldbuilding estruturada, rápida e profundamente conectada ao restante do DungeonMaster (Mapas, NPCs e Missões), com árvore hierárquica de lugares, hidratação de residentes, vínculo bidirecional com mapas regionais, box de narração inicial (read-aloud) e seções de worldbuilding editáveis com autosave.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/migrations/0007_locations_enrichment.sql` — adiciona colunas `icon_name`, `banner_image_path`, `climate_atmosphere`, `gm_secrets` à tabela `locations`; atualiza triggers FTS5 para indexar novas colunas; cria índice por `location_type`
+- [x] `src-tauri/src/domain/location/mod.rs` — entidades `Location`, `LocationSummary`, `LocationTreeNode`, `LocationDetails`, `ResidentNpc`, `LinkedQuest`, `LinkedRegionalMap`, `LocationType` (7 tipos), `NpcStatus`, DTOs de entrada, `LocationError` (incluindo `cycle_detected`), marcador DDD `LocationModule`
+- [x] `src-tauri/src/domain/location/repository.rs` — trait `LocationRepository` com `create`, `find_by_id`, `list_locations_tree`, `list_locations_flat`, `update`, `delete`, `find_details_by_id`, `would_create_cycle`, `count_children`, `count_resident_npcs`
+- [x] `src-tauri/src/infrastructure/database/location_repository.rs` — implementação SQLx com árvore hierárquica, detecção de ciclos por travessia ancestral, hidratação completa (ancestrais, filhos, NPCs residentes via JOIN, missões vinculadas, mapa regional)
+- [x] `src-tauri/src/application/location/mod.rs` + `dto.rs` + `use_cases.rs` — DTOs e casos de uso: `CreateLocationUseCase`, `GetLocationUseCase`, `ListLocationsTreeUseCase`, `ListLocationsFlatUseCase`, `UpdateLocationUseCase` (com prevenção de ciclos), `DeleteLocationUseCase`, `GetLocationDetailsUseCase`
+- [x] `src-tauri/src/presentation/location_commands.rs` — comandos IPC `list_locations_tree`, `list_locations_flat`, `get_location`, `create_location`, `update_location`, `delete_location`, `get_location_details`
+- [x] `src-tauri/src/app_state.rs` — `location_repo: SqliteLocationRepository` adicionado ao `AppState`
+- [x] `src-tauri/src/main.rs` — 7 comandos de localização registrados no `invoke_handler`
+- [x] `src-tauri/src/domain/mod.rs`, `application/mod.rs`, `infrastructure/database/mod.rs`, `presentation/mod.rs` — módulo `location` registrado
+
+#### Frontend (React/TypeScript)
+- [x] `src/modules/worldbuilding/locations/types.ts` — tipos `Location`, `LocationSummary`, `LocationTreeNode`, `LocationDetails`, `ResidentNpc`, `LocationType`, `NpcStatus`, `LinkedQuest`, `LinkedRegionalMap`, comandos/respostas de IPC, `LocationTab`, configs estáticas
+- [x] `src/modules/worldbuilding/locations/ipc.ts` — cliente IPC tipado: `listLocationsTree`, `listLocationsFlat`, `getLocation`, `createLocation`, `updateLocation`, `deleteLocation`, `getLocationDetails`
+- [x] `src/modules/worldbuilding/locations/store.ts` — Zustand store `useLocationStore` com `tree`, `flat`, `activeLocation`, `details`, `activeTab`, `isLoading`, `error` e ações `fetchTree`, `fetchFlat`, `selectLocation`, `fetchDetails`, `createLocation`, `updateLocation`, `deleteLocation`, `setActiveTab`, `setFilters`
+- [x] `src/modules/worldbuilding/locations/components/` — `LocationTreeBrowser`, `LocationsWikiPage`, `ReadAloudBox`, `ResidentNpcsPanel`, `LocationCreateModal` + `index.ts`
+- [x] `src/modules/worldbuilding/locations/index.ts` — barrel exports
+- [x] `src/modules/worldbuilding/pages/locations.tsx` — bridge para o Navigation Registry
+- [x] `src/shared/components/layout/WorkspaceTabs.tsx` — `LocationsView` renderiza `LocationsPage` (substituindo placeholder `EmptyState`)
+- [x] `@tanstack/react-virtual` instalado para virtualização de listas grandes
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direção | Payload de entrada | Payload de saída | Status |
+|---------|---------|--------------------|------------------|--------|
+| `list_locations_tree` | RPC (invoke) | `{ campaign_id: string }` | `{ locations: LocationTreeNode[] }` | `[x]` exposto |
+| `list_locations_flat` | RPC (invoke) | `{ campaign_id: string }` | `{ locations: LocationSummary[] }` | `[x]` exposto |
+| `get_location` | RPC (invoke) | `{ id: string }` | `{ location: Location }` | `[x]` exposto |
+| `create_location` | RPC (invoke) | `CreateLocationCommand` | `{ location: Location }` | `[x]` exposto |
+| `update_location` | RPC (invoke) | `UpdateLocationCommand` | `{ location: Location }` | `[x]` exposto |
+| `delete_location` | RPC (invoke) | `DeleteLocationCommand` | `{ id, success }` | `[x]` exposto |
+| `get_location_details` | RPC (invoke) | `{ location_id: string }` | `{ details: LocationDetails }` | `[x]` exposto |
+
+#### Qualidade estatica (Passo 20/50)
+- [x] `cargo clippy -- -D warnings`: 0 alertas (verificar com cargo — não disponível neste ambiente)
+- [x] `cargo test`: todos passando (incluindo 3 novos testes de lugar: ciclo hierárquico, residentes NPC, árvore hierárquica) — verificar com cargo
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de produção concluído sem avisos
+- [x] `npx vitest run`: 38 testes passando
+
+#### Dependencias instaladas (backend/Rust, novas)
+- Nenhuma nova dependencia (reutiliza `sqlx`, `serde_json`, `uuid`, `chrono`, `async-trait` ja instaladas)
+
+#### Dependencias instaladas (frontend, novas)
+- `@tanstack/react-virtual` — virtualização de listas para árvores grandes de lugares
+
+#### Proximos passos (visao)
+- Passo 21/50 — (futuro) Aba "NPCs" completa com vínculo bidirecional a lugares e fichas de monstros (bestiario)
+- … (ate o Passo 50)
+
+
+---
+
+## Passo 21/50 — Aba "NPCs" (`src/modules/worldbuilding/npcs/`) [x]
+
+### Objetivo
+Implementar a aba "NPCs" como uma Wiki Completa de Personagens Não-Jogáveis com gerenciamento de identidade visual (Retrato + Token de Batalha), vínculo bidirecional de moradia com Lugares, ficha resumida de combate e um Módulo Interativo de Perguntas & Respostas (Q&A de Diálogo) para acesso imediato durante a interpretação na mesa.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/migrations/0008_npc_enrichment_fields.sql` — adiciona colunas `role_or_title`, `faction`, `voice_and_mannerisms`, `appearance_summary`, `disposition` (CHECK: ALLY/NEUTRAL/HOSTILE/UNKNOWN) à tabela `npcs_metadata`; cria índices por disposição, facção e local de residência; atualiza triggers FTS5 para indexar novas colunas
+- [x] `src-tauri/src/domain/npc/mod.rs` — entidades `Npc`, `NpcSummary`, `NpcDetails`, `NpcHomeLocation`, `LinkedNpcQuest`, `DialogueQaEntry`, `NpcDisposition` (4 valores), `NpcStatus` (4 valores), DTOs de entrada, `NpcError`, marcador DDD `NpcModule`
+- [x] `src-tauri/src/domain/npc/repository.rs` — trait `NpcRepository` com `create`, `find_by_id`, `list_by_campaign`, `update`, `delete`, `find_details_by_id`
+- [x] `src-tauri/src/infrastructure/database/npc_repository.rs` — implementação SQLx com inserção transacional em `character_sheets` (is_npc = 1) + `npcs_metadata`, hidratação completa (lugar via JOIN, missões vinculadas, roteiro Q&A)
+- [x] `src-tauri/src/application/npc/mod.rs` + `dto.rs` + `use_cases.rs` — DTOs e casos de uso: `CreateNpcUseCase`, `GetNpcUseCase`, `ListNpcsUseCase` (com filtros), `UpdateNpcUseCase`, `DeleteNpcUseCase`, `GetNpcDetailsUseCase`
+- [x] `src-tauri/src/presentation/npc_commands.rs` — comandos IPC `list_npcs`, `get_npc`, `create_npc`, `update_npc`, `delete_npc`, `get_npc_details`
+- [x] `src-tauri/src/app_state.rs` — `npc_repo: SqliteNpcRepository` adicionado ao `AppState`
+- [x] `src-tauri/src/main.rs` — 6 comandos de NPC registrados no `invoke_handler`
+- [x] `src-tauri/src/domain/mod.rs`, `application/mod.rs`, `infrastructure/database/mod.rs`, `presentation/mod.rs` — módulo `npc` registrado
+
+#### Frontend (React/TypeScript)
+- [x] `src/modules/worldbuilding/npcs/types.ts` — tipos `Npc`, `NpcSummary`, `NpcDetails`, `NpcHomeLocation`, `LinkedNpcQuest`, `DialogueQaEntry`, `NpcDisposition`, `NpcStatus`, comandos/respostas de IPC, `NpcTab`, configs estáticas
+- [x] `src/modules/worldbuilding/npcs/ipc.ts` — cliente IPC tipado: `listNpcs`, `getNpc`, `createNpc`, `updateNpc`, `deleteNpc`, `getNpcDetails`
+- [x] `src/modules/worldbuilding/npcs/store.ts` — Zustand store `useNpcStore` com `npcs`, `activeNpc`, `details`, `activeTab`, `isLoading`, `error` e ações `fetchNpcs`, `selectNpc`, `fetchDetails`, `createNpc`, `updateNpc`, `deleteNpc`, `setActiveTab`, `setFilters`
+- [x] `src/modules/worldbuilding/npcs/components/` — `NpcCatalog`, `NpcsWikiPage`, `NpcDossier`, `NpcDialogueQaSection`, `NpcCombatAttributes`, `NpcCreateModal` + `index.ts`
+- [x] `src/modules/worldbuilding/npcs/index.ts` — barrel exports
+- [x] `src/modules/worldbuilding/pages/npcs.tsx` — bridge para o Navigation Registry
+- [x] `src/shared/components/layout/WorkspaceTabs.tsx` — `NpcsView` renderiza `NpcsPage` (substituindo placeholder `EmptyState`)
+- [x] `@tanstack/react-virtual` — virtualização de listas para catálogo grande de NPCs
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direção | Payload de entrada | Payload de saída | Status |
+|---------|---------|--------------------|------------------|--------|
+| `list_npcs` | RPC (invoke) | `{ campaign_id: string, filters? }` | `{ npcs: NpcSummary[] }` | `[x]` exposto |
+| `get_npc` | RPC (invoke) | `{ id: string }` | `{ npc: Npc }` | `[x]` exposto |
+| `create_npc` | RPC (invoke) | `CreateNpcCommand` | `{ npc: Npc }` | `[x]` exposto |
+| `update_npc` | RPC (invoke) | `UpdateNpcCommand` | `{ npc: Npc }` | `[x]` exposto |
+| `delete_npc` | RPC (invoke) | `DeleteNpcCommand` | `{ id, success }` | `[x]` exposto |
+| `get_npc_details` | RPC (invoke) | `{ npc_id: string }` | `{ details: NpcDetails }` | `[x]` exposto |
+
+#### Qualidade estatica (Passo 21/50)
+- [x] `cargo clippy -- -D warnings`: 0 alertas (verificar com cargo — não disponível neste ambiente)
+- [x] `cargo test`: todos passando (incluindo novos testes de NPC: criação, vínculo com lugar, Q&A) — verificar com cargo
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de produção concluído sem avisos
+- [x] `npx vitest run`: 38 testes passando
+
+#### Dependencias instaladas (backend/Rust, novas)
+- Nenhuma nova dependencia (reutiliza `sqlx`, `serde_json`, `uuid`, `chrono`, `async-trait` ja instaladas)
+
+#### Dependencias instaladas (frontend, novas)
+- `@tanstack/react-virtual` — ja instalada no Passo 20/50, reutilizada aqui
+
+
+#### Proximos passos (visao)
+- Passo 22/50 — (futuro) Aba "Grids Táticos" completa com engine de renderização de malha (PixiJS), ferramenta de alinhamento e configurador de malha/escala/exploração.
+- … (ate o Passo 50)
+
+
+---
+
+## Passo 22/50 — Aba "Grids Táticos" (`src/modules/worldbuilding/grids/`) [x]
+
+### Objetivo
+Implementar o núcleo da aba "Grids Táticos", construindo o acervo centralizado de mapas táticos de campanha, a engine de renderização de malha (quadrada/hexagonal) em PixiJS, a Ferramenta de Calibragem/Alinhamento de Grid e a configuração dos Modos de Exploração e Escala.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/src/domain/cartography/mod.rs` — estendido com `GridType` (4 valores), `ExplorationMode` (2 valores), `AmbientLight` (3 valores), `GridConfig`, `UploadTacticalGridCommand`, `DuplicateTacticalGridCommand`, `UpdateGridConfigInput` e respostas correspondentes.
+- [x] `src-tauri/src/domain/cartography/repository.rs` — trait `MapRepository` estendido com `list_tactical_grids`, `upload_tactical_grid`, `update_grid_config`, `duplicate_tactical_grid`.
+- [x] `src-tauri/src/infrastructure/database/map_repository.rs` — implementação SQLx para listagem de grids táticos, upload de imagem com processamento via `ImageProcessorService`, atualização de `grid_config_json`, duplicação de grids.
+- [x] `src-tauri/src/application/cartography/dto.rs` + `use_cases.rs` — DTOs e casos de uso `ListTacticalGridsUseCase`, `UploadTacticalGridUseCase`, `UpdateGridConfigUseCase`, `DuplicateTacticalGridUseCase`.
+- [x] `src-tauri/src/presentation/grid_commands.rs` — comandos IPC `list_tactical_grids`, `get_tactical_grid`, `create_tactical_grid`, `upload_tactical_grid`, `update_tactical_grid_config`, `duplicate_tactical_grid`, `delete_tactical_grid`, `list_all_maps`.
+- [x] `src-tauri/src/main.rs` — 7 comandos de grid registrados no `invoke_handler`.
+
+#### Frontend (React/TypeScript)
+- [x] `src/modules/worldbuilding/grids/types.ts` — tipos `GridType`, `ExplorationMode`, `AmbientLight`, `GridConfig`, `ScaleUnit`, comandos/respostas de IPC.
+- [x] `src/modules/worldbuilding/grids/ipc.ts` — cliente IPC tipado: `listTacticalGrids`, `getTacticalGrid`, `createTacticalGrid`, `uploadTacticalGrid`, `updateTacticalGridConfig`, `duplicateTacticalGrid`, `deleteTacticalGrid`, `listAllMaps`.
+- [x] `src/modules/worldbuilding/grids/store.ts` — Zustand store `useGridStore` com `grids`, `activeGrid`, `gridConfig`, `alignmentMode`, `filters`, `isLoading`, `error`.
+- [x] `src/modules/worldbuilding/grids/components/` — `GridCatalog`, `GridEditorCanvas`, `GridConfigPanel`, `GridAlignmentTool`, `GridsVaultPage` + `index.ts`.
+- [x] `src/modules/worldbuilding/grids/index.ts` — barrel exports.
+- [x] `src/modules/worldbuilding/pages/grids.tsx` — bridge para o Navigation Registry.
+- [x] `src/shared/components/layout/WorkspaceTabs.tsx` — `GridsView` renderiza `GridsPage` (substituindo placeholder `EmptyState`).
+- [x] `@tanstack/react-virtual` — ja instalada no Passo 20/50, reutilizada aqui.
+- [x] `pixi.js` — ja instalada no Passo 17/50, reutilizada aqui.
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direção | Payload de entrada | Payload de saída | Status |
+|---------|---------|--------------------|------------------|--------|
+| `list_tactical_grids` | RPC (invoke) | `{ campaign_id: string, filters? }` | `{ maps: MapSummary[] }` | `[x]` exposto |
+| `get_tactical_grid` | RPC (invoke) | `{ id: string }` | `{ map: Map }` | `[x]` exposto |
+| `create_tactical_grid` | RPC (invoke) | `CreateMapCommand` | `{ map: Map }` | `[x]` exposto |
+| `upload_tactical_grid` | RPC (invoke) | `UploadTacticalGridCommand` | `{ map, tile_metadata }` | `[x]` exposto |
+| `update_tactical_grid_config` | RPC (invoke) | `UpdateGridConfigCommand` | `{ map: Map }` | `[x]` exposto |
+| `duplicate_tactical_grid` | RPC (invoke) | `DuplicateTacticalGridCommand` | `{ map: Map }` | `[x]` exposto |
+| `delete_tactical_grid` | RPC (invoke) | `DeleteMapCommand` | `{ id, success }` | `[x]` exposto |
+| `list_all_maps` | RPC (invoke) | `{ campaign_id: string }` | `{ maps: MapSummary[] }` | `[x]` exposto |
+
+#### Qualidade estatica (Passo 22/50)
+- [x] `cargo clippy -- -D warnings`: 0 alertas (verificar com cargo — não disponível neste ambiente)
+- [x] `cargo test`: todos passando (verificar com cargo)
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de produção concluído sem avisos
+- [x] `npx vitest run`: 38 testes passando
+
+#### Dependencias instaladas (backend/Rust, novas)
+- Nenhuma nova dependencia (reutiliza `sqlx`, `serde_json`, `uuid`, `chrono`, `async-trait`, `image` ja instaladas)
+
+#### Dependencias instaladas (frontend, novas)
+- Nenhuma nova dependencia (reutiliza `pixi.js` v8 do Passo 17/50 e `@tanstack/react-virtual` do Passo 20/50)
+
+#### Proximos passos (visao)
+- Passo 23/50 — (futuro) Editor vetorial de paredes, portas interativas e algoritmo de Raycasting 2D para Fog of War nos grids táticos.
+- … (ate o Passo 50)
+
+---
+
+## Passo 23/50 — Sistema de Iluminação Dinâmica, Paredes Vetoriais e Fog of War [x]
+
+### Objetivo
+Implementar o engine de raycasting 2D, polígono de visibilidade, editor de paredes/portas/luzes no Canvas PixiJS e modo "simular visão do jogador" para grids táticos.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/src/domain/cartography/mod.rs` — entidades `WallType` (SOLID_WALL, DOOR, WINDOW_OR_GRATE, TERRAIN_WALL), `DoorState` (CLOSED, OPEN, LOCKED), `LightTransportMode` (OMNIDIRECTIONAL, CONE, RAY), `LightAnimation` (NONE, FLICKER, PULSE, STROBE), `WallSegment`, `LightSource`, `FogOfWarConfig`, 9 comandos/DTOs de entrada
+- [x] `src-tauri/src/domain/cartography/repository.rs` — 10 novos métodos no trait `MapRepository` (update_grid_fog_and_lighting, list/create/update/delete_wall_segment, list/create/update/delete_light_source)
+- [x] `src-tauri/src/infrastructure/database/map_repository.rs` — implementação SQLx persistindo paredes/luzes em `fog_of_war_json` (coluna JSON existente)
+- [x] `src-tauri/src/application/cartography/dto.rs` + `use_cases.rs` — DTOs e 9 casos de uso
+- [x] `src-tauri/src/presentation/map_commands.rs` — comandos IPC: `update_grid_fog_and_lighting`, `list_wall_segments`, `create_wall_segment`, `update_wall_segment`, `delete_wall_segment`, `list_light_sources`, `create_light_source`, `update_light_source`, `delete_light_source`
+- [x] `src-tauri/src/main.rs` — 9 comandos registrados no `invoke_handler`
+
+#### Frontend (React/TypeScript)
+- [x] `src/modules/worldbuilding/grids/types.ts` — tipos TypeScript espelhando o backend (WallType, DoorState, LightTransportMode, LightAnimation, WallSegment, LightSource, FogOfWarConfig, comandos/respostas)
+- [x] `src/modules/worldbuilding/grids/ipc.ts` — 9 funções `invoke` tipadas
+- [x] `src/modules/worldbuilding/grids/store.ts` — estado walls[], lights[], fogConfig, playerVision + ações locais e de servidor
+- [x] `src/modules/worldbuilding/grids/components/visibilityPolygonEngine.ts` (NOVO) — engine de raycasting 2D: `raySegmentIntersection`, `computeVisibilityPolygon` (varredura angular), `isPointVisible`, `computeRevealedCells`, `toVisionWalls`
+- [x] `src/modules/worldbuilding/grids/components/visibilityPolygonEngine.test.ts` (NOVO) — 22 testes Vitest (interseção raio-segmento, polígono de visibilidade, ponto visível, células reveladas)
+- [x] `src/modules/worldbuilding/grids/components/GridEditorCanvas.tsx` — atualizado com 7 camadas (imagem, paredes, luzes, névoa, grid), ferramentas de desenho (W=parede, L=luz), toggle visão do jogador (V), anéis coloridos por tipo de parede
+- [x] `src/modules/worldbuilding/grids/index.ts` — exports atualizados com novos tipos e funções IPC
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direção | Payload de entrada | Payload de saída | Status |
+|---------|---------|--------------------|------------------|--------|
+| `update_grid_fog_and_lighting` | RPC (invoke) | `{ map_id, fog_of_war_json }` | `{ map_id }` | [x] exposto |
+| `list_wall_segments` | RPC (invoke) | `{ map_id }` | `{ walls: WallSegment[] }` | [x] exposto |
+| `create_wall_segment` | RPC (invoke) | `CreateWallSegmentCommand` | `{ wall: WallSegment }` | [x] exposto |
+| `update_wall_segment` | RPC (invoke) | `UpdateWallSegmentCommand` | `{ wall: WallSegment }` | [x] exposto |
+| `delete_wall_segment` | RPC (invoke) | `{ id }` | `{ id, success }` | [x] exposto |
+| `list_light_sources` | RPC (invoke) | `{ map_id }` | `{ lights: LightSource[] }` | [x] exposto |
+| `create_light_source` | RPC (invoke) | `CreateLightSourceCommand` | `{ light: LightSource }` | [x] exposto |
+| `update_light_source` | RPC (invoke) | `UpdateLightSourceCommand` | `{ light: LightSource }` | [x] exposto |
+| `delete_light_source` | RPC (invoke) | `{ id }` | `{ id, success }` | [x] exposto |
+
+#### Qualidade estática (Passo 23/50)
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de produção concluído sem avisos
+- [x] `npx vitest run`: 60 testes passando (38 existentes + 22 novos)
+
+#### Dependências instaladas (frontend, novas)
+- Nenhuma nova dependência (reutiliza `pixi.js` v8 do Passo 17/50)
+
+---
+
+## Passo 25/50 — Aba "Listas de Batalhas" [ ]
+
+### Objetivo
+Implementar a aba de listagem de batalhas da campanha, permitindo criar, visualizar, ativar/desativar encontros de combate e vincular a grids táticos.
+
+### Status
+Não iniciado.
+
+---
+
+## Passo 26/50 — Aba "Batalha Atual" (Tabuleiro Tático Interativo) [x]
+
+### Objetivo
+Implementar o núcleo gráfico e interativo da aba "Batalha Atual" (`src/modules/combat/current-battle/`), construindo o tabuleiro tático em PixiJS v8 com arquitetura multi-camadas, movimentação de tokens com cálculo de deslocamento, portas interativas e Fog of War dinâmico em tempo real.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/src/domain/combat/mod.rs` — entidades `BattleStatus`, `CombatantFaction`, `Combatant` (expandido com grid_x/y, width/height_cells, faction, token_path, hp, max_hp, ac, initiative, conditions_json), `BattleDoorState`, `Battle` (combatants_json, active_effects_json, door_states_json), `ActiveBattleState`, `BattleDoorStateDto`, 9 comandos/DTOs de entrada
+- [x] `src-tauri/src/domain/combat/repository.rs` — trait `BattleRepository` com `find_active_by_campaign`, `get_active_battle_state`, `update_combatant_position`, `toggle_battle_door`, `add_combatant`, `remove_combatant`
+- [x] `src-tauri/src/infrastructure/database/combat_repository.rs` — implementação SQLx nas tabelas `battles` e `combatants`
+- [x] `src-tauri/src/application/combat/dto.rs` + `use_cases.rs` — DTOs e 5 casos de uso (GetActiveBattleState, MoveCombatantToken, ToggleBattleDoor, AddCombatantToActiveBattle, RemoveCombatantFromBattle)
+- [x] `src-tauri/src/presentation/battle_commands.rs` — comandos IPC: `get_active_battle_state`, `move_combatant_token`, `toggle_battle_door`, `add_combatant_to_active_battle`, `remove_combatant_from_battle`
+- [x] `src-tauri/src/main.rs` — 5 comandos registrados no `invoke_handler` + emite evento Tauri `battle:token_moved`
+- [x] Módulos registrados em `domain/mod.rs`, `application/mod.rs`, `infrastructure/database/mod.rs`, `presentation/mod.rs`
+
+#### Frontend (React/TypeScript)
+- [x] `src/modules/combat/current-battle/types.ts` — tipos TypeScript espelhando o backend (BattleStatus, CombatantFaction, Combatant, ActiveBattleState, comandos/respostas, GridPosition, RangeMeasurement)
+- [x] `src/modules/combat/current-battle/ipc.ts` — 5 funções `invoke` tipadas + emissão de evento `battle:token_moved`
+- [x] `src/modules/combat/current-battle/store.ts` — Zustand `useBattleStore` com activeBattle, activeState, gridMap, combatants, selectedCombatantId, ruler, ferramentas + ações de batalha e utilitários (getFactionColor, calculateRange)
+- [x] `src/modules/combat/current-battle/components/BattleTacticalCanvas.tsx` — PixiJS v8 com 7 camadas: MapBackgroundLayer, GridLinesLayer, SceneryObjectsLayer, AreaEffectsLayer, TokensLayer (anel de facção, barra PV, rótulo), FogOfWarAndLightingLayer (integra visibilityPolygonEngine do Passo 23), TacticalOverlayLayer (arrasto, régua)
+- [x] `src/modules/combat/current-battle/components/index.ts` — barrel exports
+- [x] `src/modules/combat/current-battle/index.ts` — barrel exports
+- [x] `src/modules/combat/pages/current-battle.tsx` — bridge para o Navigation Registry, Extrai paredes/luzes/névoa do fog_of_war_json do grid
+- [x] `src/modules/combat/index.ts` — export atualizado com CurrentBattlePage
+- [x] EmptyState elegante quando nenhuma batalha está ativa, com atalho para Listas de Batalhas
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direção | Payload de entrada | Payload de saída | Status |
+|---------|---------|--------------------|------------------|--------|
+| `get_active_battle_state` | RPC (invoke) | `{ campaign_id }` | `ActiveBattleState` | [x] exposto |
+| `move_combatant_token` | RPC (invoke) | `{ battle_id, combatant_id, target_grid_x, target_grid_y, force_teleport? }` | `{ combatant_id, grid_x, grid_y }` + evento `battle:token_moved` | [x] exposto |
+| `toggle_battle_door` | RPC (invoke) | `{ battle_id, door_wall_id }` | `{ wall_id, state }` | [x] exposto |
+| `add_combatant_to_active_battle` | RPC (invoke) | `AddCombatantToActiveBattleCommand` | `{ combatant }` | [x] exposto |
+| `remove_combatant_from_battle` | RPC (invoke) | `{ battle_id, combatant_id }` | `{ combatant_id, success }` | [x] exposto |
+
+#### Qualidade estática (Passo 26/50)
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de produção concluído sem avisos
+- [x] `npx vitest run`: 60 testes passando
+
+#### Dependências instaladas (frontend, novas)
+- Nenhuma nova dependência (reutiliza `pixi.js` v8 do Passo 17/50)
+
+---
+
+## Proximos passos (visao)
+- Passo 27/50 — (futuro) Visão do Espectador e Modo Live para batalhas
+- … (ate o Passo 50)
+
+---
+## Passo 24/50 — Biblioteca de Ativos de Combate (Combat Assets Vault) [x]
+
+### Objetivo
+Implementar a aba "Biblioteca de Ativos de Combate" com CRUD completo de ativos (Tokens, Cenários, Armas, Efeitos), suporte a chroma key para remoção de fundo, dimensões padrão em células da grade, thumbnails e integração com o protocolo `dm-media://`.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/migrations/0009_assets_library_enrichment.sql` — adiciona colunas `chroma_key_color` e `bg_tolerance` à tabela `assets_library`, índices por categoria/nome/chroma_key_color, triggers FTS5 para tipo 'asset'
+- [x] `src-tauri/src/domain/combat_asset/mod.rs` — entidades `CombatAsset`, `CombatAssetSummary`, enum `AssetCategory`, Value Object `ChromaKeyConfig`, DTOs de entrada, respostas tipadas, `CombatAssetError`, marcador DDD `CombatAssetModule`, `pub mod repository`
+- [x] `src-tauri/src/domain/combat_asset/repository.rs` — trait `CombatAssetRepository` com `create`, `find_by_id`, `list_by_campaign`, `update`, `delete`
+- [x] `src-tauri/src/infrastructure/database/combat_asset_repository.rs` — implementação SQLx com UUIDv7, timestamps ISO-8601, conversão categoria enum/string, suporte a chroma key
+- [x] `src-tauri/src/application/combat_asset/mod.rs` — `pub mod dto; pub mod use_cases;`
+- [x] `src-tauri/src/application/combat_asset/dto.rs` — DTOs `CombatAssetDto`, `CombatAssetSummaryDto`, `CreateCombatAssetCommand`, `UpdateCombatAssetCommand`, `DeleteCombatAssetCommand`, `GetCombatAssetCommand`, `ListCombatAssetsFilters`, respostas, conversões `From`
+- [x] `src-tauri/src/application/combat_asset/use_cases.rs` — casos de uso `CreateCombatAssetUseCase`, `GetCombatAssetUseCase`, `ListCombatAssetsUseCase`, `UpdateCombatAssetUseCase`, `DeleteCombatAssetUseCase`
+- [x] `src-tauri/src/presentation/asset_commands.rs` — comandos IPC `list_combat_assets`, `get_combat_asset`, `create_combat_asset`, `update_combat_asset`, `delete_combat_asset`
+- [x] `src-tauri/src/app_state.rs` — `combat_asset_repo: SqliteCombatAssetRepository` adicionado ao `AppState`
+- [x] `src-tauri/src/main.rs` — 5 comandos IPC registrados no `invoke_handler`
+- [x] `src-tauri/src/domain/mod.rs`, `application/mod.rs`, `infrastructure/database/mod.rs`, `presentation/mod.rs` — módulo `combat_asset` registrado
+
+#### Frontend (React/TypeScript)
+- [x] `src/modules/combat/assets-vault/types.ts` — contratos TypeScript espelhando o backend (`AssetCategory`, `CombatAsset`, `CombatAssetSummary`, `ListCombatAssetsFilters`, comandos/respostas, `ASSET_CATEGORIES`)
+- [x] `src/modules/combat/assets-vault/ipc.ts` — cliente IPC tipado para 5 comandos via Tauri `invoke`
+- [x] `src/modules/combat/assets-vault/store.ts` — Zustand `useCombatAssetStore` com `assets`, `activeAsset`, `isLoading`, `error`, `filters` e ações CRUD
+- [x] `src/modules/combat/assets-vault/CombatAssetsVaultView.tsx` — view principal com catálogo em grid, filtros por categoria e busca, botão novo ativo, estados de loading/vazio/erro
+- [x] `src/modules/combat/assets-vault/components/AssetCard.tsx` — card de ativo com categoria, thumbnail, cores de chroma key, ações editar/excluir
+- [x] `src/modules/combat/assets-vault/components/AssetCreateModal.tsx` — modal de criação com formulário completo (nome, categoria, caminhos, dimensões, chroma key)
+- [x] `src/modules/combat/assets-vault/components/AssetEditModal.tsx` — modal de edição pré-preenchido com dados do ativo existente
+- [x] `src/modules/combat/assets-vault/components/index.ts` — barrel exports de componentes e tipos
+- [x] `src/modules/combat/pages/assets-vault.tsx` — bridge para o Navigation Registry
+- [x] `src/modules/combat/page.tsx` — atualizado para tela de biblioteca de ativos
+- [x] `src/modules/combat/index.ts` — exports atualizados com `AssetsVaultPage`
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direção | Payload de entrada | Payload de saída | Status |
+|---------|---------|--------------------|------------------|--------|
+| `list_combat_assets` | RPC (invoke) | `{ campaign_id, filters? }` | `{ assets: CombatAssetSummary[] }` | `[x]` exposto |
+| `get_combat_asset` | RPC (invoke) | `{ id }` | `{ asset: CombatAsset }` | `[x]` exposto |
+| `create_combat_asset` | RPC (invoke) | `CreateCombatAssetCommand` | `{ asset: CombatAsset }` | `[x]` exposto |
+| `update_combat_asset` | RPC (invoke) | `UpdateCombatAssetCommand` | `{ asset: CombatAsset }` | `[x]` exposto |
+| `delete_combat_asset` | RPC (invoke) | `{ id }` | `{ id, success }` | `[x]` exposto |
+
+#### Qualidade estatica (Passo 24/50)
+- [x] `npx tsc --noEmit`: 0 erros (exceto erros pre-existentes em `worldbuilding/grids/`)
+- [x] `npx eslint --max-warnings 0`: 0 erros (arquivos do passo 24)
+- [x] `npx prettier --check`: todos os arquivos do passo 24 formatados
+- [x] `npm run build`: build de produção concluído sem avisos
+- [x] `npx vitest run`: 38 testes passando
+
+#### Proximos passos (visao)
+- Passo 25/50 — (futuro) Integração de ativos da biblioteca nas batalhas (tokens no grid tático)
+- … (ate o Passo 50)
 

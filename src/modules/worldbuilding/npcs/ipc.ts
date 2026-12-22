@@ -1,0 +1,78 @@
+/* ============================================================================
+   DungeonMaster — IPC Client de NPCs (Passo 21/50)
+   Wrapper tipado para comandos IPC de NPCs via Tauri invoke.
+   ============================================================================ */
+
+import { invoke } from '@tauri-apps/api/core';
+import type {
+  CreateNpcCommand,
+  CreateNpcResponse,
+  DeleteNpcCommand,
+  DeleteNpcResponse,
+  GetNpcDetailsResponse,
+  GetNpcResponse,
+  ListNpcsFilters,
+  ListNpcsResponse,
+  UpdateNpcCommand,
+  UpdateNpcResponse,
+} from './types';
+
+type InvokeArgs = Record<string, unknown>;
+
+/* --------------------------------------------------------------------------  
+   Lista NPCs de uma campanha (com filtros opcionais).
+   -------------------------------------------------------------------------- */
+
+export async function listNpcs(
+  campaignId: string,
+  filters?: ListNpcsFilters
+): Promise<ListNpcsResponse> {
+  return invoke<ListNpcsResponse>('list_npcs', {
+    campaign_id: campaignId,
+    filters: filters ?? {},
+  } as unknown as InvokeArgs);
+}
+
+/* --------------------------------------------------------------------------  
+   Obtém um NPC pelo ID.
+   -------------------------------------------------------------------------- */
+
+export async function getNpc(id: string): Promise<GetNpcResponse> {
+  return invoke<GetNpcResponse>('get_npc', {
+    id,
+  } as unknown as InvokeArgs);
+}
+
+/* --------------------------------------------------------------------------  
+   Cria um novo NPC.
+   -------------------------------------------------------------------------- */
+
+export async function createNpc(input: CreateNpcCommand): Promise<CreateNpcResponse> {
+  return invoke<CreateNpcResponse>('create_npc', input as unknown as InvokeArgs);
+}
+
+/* --------------------------------------------------------------------------  
+   Atualiza um NPC existente.
+   -------------------------------------------------------------------------- */
+
+export async function updateNpc(input: UpdateNpcCommand): Promise<UpdateNpcResponse> {
+  return invoke<UpdateNpcResponse>('update_npc', input as unknown as InvokeArgs);
+}
+
+/* --------------------------------------------------------------------------  
+   Exclui um NPC.
+   -------------------------------------------------------------------------- */
+
+export async function deleteNpc(input: DeleteNpcCommand): Promise<DeleteNpcResponse> {
+  return invoke<DeleteNpcResponse>('delete_npc', input as unknown as InvokeArgs);
+}
+
+/* --------------------------------------------------------------------------  
+   Obtém detalhes hidratados do NPC (dossiê de interpretação).
+   -------------------------------------------------------------------------- */
+
+export async function getNpcDetails(npcId: string): Promise<GetNpcDetailsResponse> {
+  return invoke<GetNpcDetailsResponse>('get_npc_details', {
+    npc_id: npcId,
+  } as unknown as InvokeArgs);
+}

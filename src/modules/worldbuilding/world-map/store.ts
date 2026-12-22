@@ -5,36 +5,61 @@
 
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
+import {
+  DEFAULT_CAMERA,
+  DEFAULT_LAYER_VISIBILITY,
+  TRANSPORT_MODES,
+  TERRAIN_MODIFIERS,
+} from './types';
 import type {
   CameraState,
+  LayerVisibility,
   Map,
   MapSummary,
+  MapAnnotationsDto,
+  SaveMapAnnotationsCommand,
+  TravelRulerState,
+  TerritoryToolState,
+  MapLayer,
+} from './types';
+import {
+  createMap,
+  deleteMap,
+  getMap,
+  listMaps,
+  saveMapAnnotations,
+  uploadWorldMap,
+  updateMapScaleConfig,
+  updatePartyPosition,
+} from './ipc';
+import type {
   CreateMapCommand,
   UpdatePartyPositionCommand,
   UpdateMapScaleConfigCommand,
   UploadWorldMapCommand,
   UpdatePartyPositionResponse,
 } from './types';
-import { DEFAULT_CAMERA } from './types';
-import {
-  createMap,
-  deleteMap,
-  getMap,
-  listMaps,
-  uploadWorldMap,
-  updateMapScaleConfig,
-  updatePartyPosition,
-} from './ipc';
+import type { SaveMapAnnotationsResponse } from './types';
 
 export interface WorldMapStore {
   // Mapas
   maps: MapSummary[];
   activeMap: Map | null;
+  annotations: MapAnnotationsDto | null;
   isLoading: boolean;
   error: string | null;
 
   // Camera
   camera: CameraState;
+
+  // Controle de camadas
+  layerVisibility: LayerVisibility;
+
+  // Ferramenta de régua de viagem
+  travelRuler: TravelRulerState;
+
+  // Ferramenta de demarcação de território
+  territoryTool: TerritoryToolState;
 
   // Acoes de mapa
   setMaps: (maps: MapSummary[]) => void;
@@ -48,9 +73,8 @@ export interface WorldMapStore {
   createMap: (input: CreateMapCommand) => Promise<Map>;
   uploadWorldMap: (input: UploadWorldMapCommand) => Promise<Map>;
   updateScaleConfig: (input: UpdateMapScaleConfigCommand) => Promise<Map>;
-  updatePartyPosition: (
-    input: UpdatePartyPositionCommand,
-  ) => Promise<UpdatePartyPositionResponse>;
+  updatePartyPosition: (input: UpdatePartyPositionCommand) => Promise<UpdatePartyPositionResponse>;
+  saveMapAnnotations: (input: SaveMapAnnotationsCommand) => Promise<SaveMapAnnotationsResponse>;
   deleteMap: (id: string) => Promise<void>;
 
   // Camera
@@ -58,7 +82,27 @@ export interface WorldMapStore {
   panTo: (x: number, y: number) => void;
   zoomTo: (zoom: number) => void;
   centerOnParty: () => void;
-  fitToScreen: (mapWidth: number, mapHeight: number, containerW: number, containerH: number) => void;
+  fitToScreen: (
+    mapWidth: number,
+    mapHeight: number,
+    containerW: number,
+    containerH: number
+  ) => void;
+
+  // Camadas
+  setLayerVisibility: (visibility: Partial<LayerVisibility>) => void;
+  toggleLayer: (layer: MapLayer) => void;
+
+  // Régua de viagem
+  setTravelRuler: (ruler: Partial<TravelRulerState>) => void;
+  addWaypoint: (x: number, y: number) => void;
+  clearWaypoints: () => void;
+  calculateTravel: () => void;
+
+  // Território
+  setTerritoryTool: (tool: Partial<TerritoryToolState>) => void;
+  addTerritoryVertex: (x: number, y: number) => void;
+  clearTerritory: () => void;
 
   clear: () => void;
 }
@@ -67,9 +111,27 @@ export const useWorldMapStore = create<WorldMapStore>()(
   immer((set, get) => ({
     maps: [],
     activeMap: null,
+    annotations: null,
     isLoading: false,
     error: null,
     camera: { ...DEFAULT_CAMERA },
+    layerVisibility: { ...DEFAULT_LAYER_VISIBILITY },
+    travelRuler: {
+      active: false,
+      waypoints: [],
+      totalDistance: 0,
+      estimatedHours: 0,
+      transportMode: 'foot',
+      terrainModifier: 'open_field',
+      customSpeed: 5,
+      customTerrainMultiplier: 1,
+    },
+    territoryTool: {
+      active: false,
+      vertices: [],
+      territoryName: '',
+      factionName: '',
+    },
 
     setMaps: (maps) => set({ maps }),
 
@@ -153,8 +215,7 @@ export const useWorldMapStore = create<WorldMapStore>()(
       try {
         const { map } = await updateMapScaleConfig(input);
         set((state) => ({
-          activeMap:
-            state.activeMap?.id === map.id ? map : state.activeMap,
+          activeMap: state.activeMap?.id === map.id ? map : state.activeMap,
           maps: state.maps.map((m) => (m.id === map.id ? map : m)),
         }));
         return map;
@@ -197,6 +258,122 @@ export const useWorldMapStore = create<WorldMapStore>()(
       }
     },
 
+    saveMapAnnotations: async (input) => {
+      set({ error: null });
+      try {
+        const res = await saveMapAnnotations(input);
+        set({
+          annotations: {
+            pins: input.pins,
+            territories: input.territories,
+            saved_routes: input.saved_routes,
+          },
+        });
+        return res;
+      } catch (err) {
+        set({
+          error: err instanceof Error ? err.message : 'Erro ao salvar anotações',
+        });
+        throw err;
+      }
+    },
+
+    setLayerVisibility: (visibility) =>
+      set((state) => {
+        state.layerVisibility = { ...state.layerVisibility, ...visibility };
+      }),
+
+    toggleLayer: (layer) =>
+      set((state) => {
+        state.layerVisibility[layer] = !state.layerVisibility[layer];
+      }),
+
+    setTravelRuler: (ruler) =>
+      set((state) => {
+        state.travelRuler = { ...state.travelRuler, ...ruler };
+      }),
+
+    addWaypoint: (x, y) =>
+      set((state) => {
+        state.travelRuler.waypoints.push({ x, y });
+      }),
+
+    clearWaypoints: () =>
+      set((state) => {
+        state.travelRuler.waypoints = [];
+        state.travelRuler.totalDistance = 0;
+        state.travelRuler.estimatedHours = 0;
+      }),
+
+    calculateTravel: () => {
+      const { travelRuler } = get();
+      const { waypoints, transportMode, terrainModifier, customSpeed, customTerrainMultiplier } =
+        travelRuler;
+
+      if (waypoints.length < 2) {
+        set((state) => {
+          state.travelRuler.totalDistance = 0;
+          state.travelRuler.estimatedHours = 0;
+        });
+        return;
+      }
+
+      let totalDistance = 0;
+      for (let i = 1; i < waypoints.length; i++) {
+        const wp = waypoints[i];
+        const wpPrev = waypoints[i - 1];
+        if (!wp || !wpPrev) continue;
+        const dx = wp.x - wpPrev.x;
+        const dy = wp.y - wpPrev.y;
+        totalDistance += Math.sqrt(dx * dx + dy * dy);
+      }
+
+      // Converte pixels para unidades do mundo usando pixels_per_unit do mapa ativo
+      const { activeMap } = get();
+      let pixelsPerUnit = 10;
+      if (activeMap) {
+        try {
+          const sc = JSON.parse(activeMap.scale_config_json) as {
+            pixels_per_unit?: number;
+          };
+          if (sc.pixels_per_unit) pixelsPerUnit = sc.pixels_per_unit;
+        } catch {
+          // usa padrão
+        }
+      }
+      const distanceWorld = totalDistance / pixelsPerUnit;
+
+      const modeCfg = TRANSPORT_MODES[transportMode];
+      const terrainCfg = TERRAIN_MODIFIERS[terrainModifier];
+      const speed = customSpeed > 0 ? customSpeed : modeCfg.baseSpeed;
+      const multiplier =
+        customTerrainMultiplier > 0 ? customTerrainMultiplier : terrainCfg.multiplier;
+      const effectiveSpeed = speed * multiplier;
+      const estimatedHours = distanceWorld / effectiveSpeed;
+
+      set((state) => {
+        state.travelRuler.totalDistance = distanceWorld;
+        state.travelRuler.estimatedHours = estimatedHours;
+      });
+    },
+
+    setTerritoryTool: (tool) =>
+      set((state) => {
+        state.territoryTool = { ...state.territoryTool, ...tool };
+      }),
+
+    addTerritoryVertex: (x, y) =>
+      set((state) => {
+        state.territoryTool.vertices.push({ x, y });
+      }),
+
+    clearTerritory: () =>
+      set((state) => {
+        state.territoryTool.vertices = [];
+        state.territoryTool.territoryName = '';
+        state.territoryTool.factionName = '';
+      }),
+
     setCamera: (camera) =>
       set((state) => {
         state.camera = { ...state.camera, ...camera };
@@ -214,16 +391,15 @@ export const useWorldMapStore = create<WorldMapStore>()(
       }),
 
     centerOnParty: () => {
-      const { activeMap, camera } = get();
+      const { activeMap } = get();
       if (!activeMap) return;
-      const markers: { x: number; y: number; marker_type: string }[] =
-        (() => {
-          try {
-            return JSON.parse(activeMap.markers_json);
-          } catch {
-            return [];
-          }
-        })();
+      const markers: { x: number; y: number; marker_type: string }[] = (() => {
+        try {
+          return JSON.parse(activeMap.markers_json);
+        } catch {
+          return [];
+        }
+      })();
       const party = markers.find((m) => m.marker_type === 'party');
       if (party) {
         set((state) => {
@@ -239,11 +415,7 @@ export const useWorldMapStore = create<WorldMapStore>()(
     },
 
     fitToScreen: (mapWidth, mapHeight, containerW, containerH) => {
-      const scale = Math.min(
-        containerW / mapWidth,
-        containerH / mapHeight,
-        1,
-      );
+      const scale = Math.min(containerW / mapWidth, containerH / mapHeight, 1);
       set((state) => {
         state.camera.targetZoom = scale;
         state.camera.targetX = (containerW / 2 - (mapWidth * scale) / 2) / scale;

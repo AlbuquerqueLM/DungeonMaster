@@ -21,10 +21,34 @@ export type {
   UpdatePartyPositionResponse,
   DeleteMapCommand,
   DeleteMapResponse,
+  CreateRegionalMapCommand,
+  CreateRegionalMapResponse,
+  LinkMapToLocationCommand,
+  LinkMapToLocationResponse,
+  UpdateMapMetadataCommand,
+  UpdateMapMetadataResponse,
   ListMapsFilters,
   CameraState,
   DEFAULT_CAMERA,
   TileCoord,
+  DiscoveryStatus,
+  TransportMode,
+  TerrainModifier,
+  MapVertex,
+  MapPin,
+  MapTerritory,
+  MapRoute,
+  MapAnnotationsDto,
+  SaveMapAnnotationsCommand,
+  SaveMapAnnotationsResponse,
+  TRANSPORT_MODES,
+  TERRAIN_MODIFIERS,
+  HOURS_PER_TRAVEL_DAY,
+  TravelRulerState,
+  TerritoryToolState,
+  MapLayer,
+  LayerVisibility,
+  DEFAULT_LAYER_VISIBILITY,
 } from './types';
 
 export {
@@ -34,9 +58,14 @@ export {
   uploadWorldMap,
   updateMapScaleConfig,
   updatePartyPosition,
+  saveMapAnnotations,
   deleteMap,
+  listRegionalMaps,
+  createRegionalMap,
+  linkMapToLocation,
+  updateMapMetadata,
 } from './ipc';
 
 export { useWorldMapStore } from './store';
 export { CartographyCanvas } from './components';
-export { WorldMapPage } from './pages/world-map';
+export { WorldMapPage } from '../pages/world-map';
