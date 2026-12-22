@@ -8,11 +8,13 @@ use crate::application::quest::dto::{
     CreateQuestCommand, CreateQuestResponse, DeleteQuestCommand, GetQuestResponse,
     ListQuestsFilters, ListQuestsResponse, MoveReorderQuestCommand,
     MoveReorderQuestResponse, QuickCreateQuestCommand, QuickCreateQuestResponse,
-    UpdateQuestCommand,
+    QuestDetailResponse, ResolveQuestOutcomeCommand, ResolveQuestOutcomeResponse,
+    UpdateQuestCommand, UpdateQuestDetailsCommand, UpdateQuestDetailsResponse,
 };
 use crate::application::quest::use_cases::{
-    CreateQuestUseCase, DeleteQuestUseCase, GetQuestUseCase, ListQuestsUseCase,
-    MoveReorderQuestUseCase, QuickCreateQuestUseCase, UpdateQuestUseCase,
+    CreateQuestUseCase, DeleteQuestUseCase, GetQuestDetailsUseCase, GetQuestUseCase,
+    ListQuestsUseCase, MoveReorderQuestUseCase, QuickCreateQuestUseCase,
+    ResolveQuestOutcomeUseCase, UpdateQuestDetailsUseCase, UpdateQuestUseCase,
 };
 use crate::error::AppError;
 
@@ -150,5 +152,47 @@ pub async fn delete_quest(
         app_state.db.clone(),
     );
     let use_case = DeleteQuestUseCase::new(repo);
+    use_case.execute(input).await
+}
+
+/// Comando IPC: obtém missão detalhada (hidratada com entidades vinculadas e histórico).
+#[tauri::command]
+pub async fn get_quest_details(
+    state: tauri::State<'_, AppState>,
+    id: String,
+) -> Result<QuestDetailResponse, AppError> {
+    let app_state = state.inner();
+    let repo = crate::infrastructure::database::quest_repository::SqliteQuestRepository::new(
+        app_state.db.clone(),
+    );
+    let use_case = GetQuestDetailsUseCase::new(repo);
+    use_case.execute(&id).await
+}
+
+/// Comando IPC: atualiza detalhes granulares da missão.
+#[tauri::command]
+pub async fn update_quest_details(
+    state: tauri::State<'_, AppState>,
+    input: UpdateQuestDetailsCommand,
+) -> Result<UpdateQuestDetailsResponse, AppError> {
+    let app_state = state.inner();
+    let repo = crate::infrastructure::database::quest_repository::SqliteQuestRepository::new(
+        app_state.db.clone(),
+    );
+    let use_case = UpdateQuestDetailsUseCase::new(repo);
+    use_case.execute(input).await
+}
+
+/// Comando IPC: resolve o desfecho de uma missão (encerramento).
+#[tauri::command]
+pub async fn resolve_quest_outcome(
+    state: tauri::State<'_, AppState>,
+    input: ResolveQuestOutcomeCommand,
+) -> Result<ResolveQuestOutcomeResponse, AppError> {
+    let app_state = state.inner();
+    let repo = crate::infrastructure::database::quest_repository::SqliteQuestRepository::new(
+        app_state.db.clone(),
+    );
+    let use_case = ResolveQuestOutcomeUseCase::new(repo);
     use_case.execute(input).await
 }

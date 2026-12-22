@@ -13,6 +13,7 @@ use infrastructure::storage::StorageManager;
 use infrastructure::telemetry::init_telemetry;
 use presentation::campaign_commands;
 use presentation::commands;
+use presentation::map_commands;
 use presentation::media_protocol;
 use presentation::narration_commands;
 use presentation::quest_commands;
@@ -85,6 +86,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             campaign_commands::get_campaign_dashboard,
             campaign_commands::save_campaign_scratchpad,
             campaign_commands::save_session_checklist,
+            commands::list_character_sheets,
+            commands::get_character_sheet,
+            commands::create_character_sheet,
+            commands::update_character_sheet,
+            commands::append_evolution_log,
+            commands::upload_sheet_portrait,
+            commands::upload_sheet_token,
+            commands::delete_character_sheet,
             commands::global_search,
             narration_commands::list_narration_canvases,
             narration_commands::create_narration_canvas,
@@ -102,23 +111,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             spreadsheet_commands::list_spreadsheet_templates,
             spreadsheet_commands::import_spreadsheet,
             spreadsheet_commands::export_spreadsheet,
+            map_commands::list_maps,
+            map_commands::get_map,
+            map_commands::create_map,
+            map_commands::upload_world_map,
+            map_commands::update_map_scale_config,
+            map_commands::update_party_position,
+            map_commands::delete_map,
             quest_commands::list_quests,
             quest_commands::get_quest,
+            quest_commands::get_quest_details,
             quest_commands::create_quest,
             quest_commands::update_quest,
+            quest_commands::update_quest_details,
             quest_commands::move_and_reorder_quest,
             quest_commands::quick_create_quest,
+            quest_commands::resolve_quest_outcome,
             quest_commands::delete_quest,
         ])
         .setup(move |_app| {
             // Registra e loga os módulos de domínio carregados (DDD).
             for name in domain::domain_modules() {
-                tracing::info!(domain_module = %name, "módulo de domínio carregado");
+                tracing::info!(domain_module = %name, "modulo de dominio carregado");
             }
             tracing::info!(
                 app_data_dir = %app_state.storage.app_data_dir.display(),
                 db_path = %app_state.storage.db_path().display(),
-                "estado global (AppState) injetado, diretórios isolados prontos e telemetria ativa"
+                "estado global (AppState) injetado, diretorios isolados prontos e telemetria ativa"
             );
             Ok(())
         })

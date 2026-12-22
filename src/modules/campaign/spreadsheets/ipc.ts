@@ -115,3 +115,80 @@ export async function saveFileDialog(options?: {
   } as unknown as Record<string, unknown>);
   return result ?? null;
 }
+
+/* --------------------------------------------------------------------------  
+   Fichas de personagens (Passo 15/50)
+   -------------------------------------------------------------------------- */
+
+import type {
+  AppendEvolutionLogCommand,
+  AppendEvolutionLogResponse,
+  CreateCharacterSheetCommand,
+  CreateCharacterSheetResponse,
+  DeleteCharacterSheetCommand,
+  GetCharacterSheetResponse,
+  ListCharacterSheetsResponse,
+  UploadSheetPortraitCommand,
+  UploadSheetPortraitResponse,
+  UploadSheetTokenCommand,
+  UploadSheetTokenResponse,
+  UpdateCharacterSheetCommand,
+  UpdateCharacterSheetResponse,
+} from './types';
+
+export async function listCharacterSheets(
+  campaignId: string,
+  isNpc?: boolean
+): Promise<ListCharacterSheetsResponse> {
+  return invoke<ListCharacterSheetsResponse>('list_character_sheets', {
+    campaign_id: campaignId,
+    is_npc: isNpc,
+  } as unknown as InvokeArgs);
+}
+
+export async function getCharacterSheet(id: string): Promise<GetCharacterSheetResponse> {
+  return invoke<GetCharacterSheetResponse>('get_character_sheet', { id } as unknown as InvokeArgs);
+}
+
+export async function createCharacterSheet(
+  input: CreateCharacterSheetCommand
+): Promise<CreateCharacterSheetResponse> {
+  return invoke<CreateCharacterSheetResponse>(
+    'create_character_sheet',
+    input as unknown as InvokeArgs
+  );
+}
+
+export async function updateCharacterSheet(
+  input: UpdateCharacterSheetCommand
+): Promise<UpdateCharacterSheetResponse> {
+  return invoke<UpdateCharacterSheetResponse>(
+    'update_character_sheet',
+    input as unknown as InvokeArgs
+  );
+}
+
+export async function appendEvolutionLog(
+  input: AppendEvolutionLogCommand
+): Promise<AppendEvolutionLogResponse> {
+  return invoke<AppendEvolutionLogResponse>('append_evolution_log', input as unknown as InvokeArgs);
+}
+
+export async function uploadSheetPortrait(
+  input: UploadSheetPortraitCommand
+): Promise<UploadSheetPortraitResponse> {
+  return invoke<UploadSheetPortraitResponse>(
+    'upload_sheet_portrait',
+    input as unknown as InvokeArgs
+  );
+}
+
+export async function uploadSheetToken(
+  input: UploadSheetTokenCommand
+): Promise<UploadSheetTokenResponse> {
+  return invoke<UploadSheetTokenResponse>('upload_sheet_token', input as unknown as InvokeArgs);
+}
+
+export async function deleteCharacterSheet(input: DeleteCharacterSheetCommand): Promise<void> {
+  return invoke<void>('delete_character_sheet', input as unknown as InvokeArgs);
+}

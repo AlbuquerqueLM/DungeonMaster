@@ -1,13 +1,14 @@
 /* ============================================================================
-   DungeonMaster — Store de Missões (Quests) (Passo 13/50)
+   DungeonMaster — Store de Missões (Quests) (Passo 13/50 + Passo 14/50)
    Zustand store para estado reativo do Kanban de missões: lista, filtros,
-   seleção, modo de visualização e cache otimista.
+   seleção, modo de visualização, cache otimista e detalhe da missão.
    ============================================================================ */
 
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import type {
   Quest,
+  QuestDetailDto,
   QuestDifficulty,
   QuestFiltersState,
   QuestPriority,
@@ -20,6 +21,9 @@ export interface QuestStore {
   // Dados
   quests: Quest[];
   isLoading: boolean;
+
+  // Detalhe da missão aberta no modal
+  selectedQuestDetail: QuestDetailDto | null;
 
   // Filtros
   filters: QuestFiltersState;
@@ -53,6 +57,11 @@ export interface QuestStore {
   setSelectedQuestId: (id: string | null) => void;
   setHoveredQuestId: (id: string | null) => void;
 
+  // Detalhe da missão
+  setSelectedQuestDetail: (detail: QuestDetailDto | null) => void;
+  setQuestDetail: (detail: QuestDetailDto) => void;
+  clearSelectedQuestDetail: () => void;
+
   // Otimismo
   startOptimisticUpdate: () => void;
   commitOptimisticUpdate: () => void;
@@ -79,6 +88,7 @@ export const useQuestStore = create<QuestStore>()(
     quests: [],
     isLoading: false,
     filters: DEFAULT_FILTERS,
+    selectedQuestDetail: null,
     selectedQuestId: null,
     hoveredQuestId: null,
     optimisticQuests: null,
@@ -96,7 +106,7 @@ export const useQuestStore = create<QuestStore>()(
       set((state) => {
         const idx = state.quests.findIndex((q) => q.id === id);
         if (idx >= 0) {
-          state.quests[idx] = { ...state.quests[idx], ...updates };
+          state.quests[idx] = { ...state.quests[idx], ...updates } as Quest;
         }
       }),
 
@@ -173,6 +183,12 @@ export const useQuestStore = create<QuestStore>()(
 
     setHoveredQuestId: (id) => set({ hoveredQuestId: id }),
 
+    setSelectedQuestDetail: (detail) => set({ selectedQuestDetail: detail }),
+
+    setQuestDetail: (detail) => set({ selectedQuestDetail: detail }),
+
+    clearSelectedQuestDetail: () => set({ selectedQuestDetail: null }),
+
     startOptimisticUpdate: () =>
       set((state) => {
         state.optimisticQuests = [...state.quests];
@@ -219,6 +235,7 @@ export const useQuestStore = create<QuestStore>()(
         quests: [],
         isLoading: false,
         filters: DEFAULT_FILTERS,
+        selectedQuestDetail: null,
         selectedQuestId: null,
         hoveredQuestId: null,
         optimisticQuests: null,
@@ -245,11 +262,15 @@ export function questDtoToQuest(dto: QuestSummaryDto): Quest {
     positive_consequences: null,
     negative_consequences: null,
     rewards_json: '{}',
-    faction_or_patron: dto.faction_or_patron,
-    icon_name: dto.icon_name,
+    faction_or_patron: dto.faction_or_patron ?? null,
+    icon_name: dto.icon_name ?? null,
     sort_order: dto.sort_order,
     archived_at: null,
+    outcome_notes: null,
+    outcome_resolved_at: null,
+    resolution_status: null,
+    linked_entities_json: '[]',
     created_at: dto.updated_at,
     updated_at: dto.updated_at,
-  };
+  } as Quest;
 }

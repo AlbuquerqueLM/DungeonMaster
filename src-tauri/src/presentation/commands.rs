@@ -11,6 +11,21 @@ use crate::error::AppError;
 use crate::infrastructure::backup::BackupInfo;
 use crate::infrastructure::search::GlobalSearchService;
 use crate::infrastructure::search::dto::{GlobalSearchCommand, GlobalSearchResponse};
+use crate::application::character_sheet::dto::{
+    AppendEvolutionLogCommand, AppendEvolutionLogResponse,
+    CreateCharacterSheetCommand, CreateCharacterSheetResponse,
+    DeleteCharacterSheetCommand, GetCharacterSheetResponse,
+    ListCharacterSheetsResponse,
+    UploadSheetPortraitCommand, UploadSheetPortraitResponse,
+    UploadSheetTokenCommand, UploadSheetTokenResponse,
+    UpdateCharacterSheetCommand, UpdateCharacterSheetResponse,
+};
+use crate::application::character_sheet::use_cases::{
+    AppendEvolutionLogUseCase, CreateCharacterSheetUseCase,
+    DeleteCharacterSheetUseCase, GetCharacterSheetUseCase,
+    ListCharacterSheetsUseCase, UpdateCharacterSheetUseCase,
+    UploadSheetPortraitUseCase, UploadSheetTokenUseCase,
+};
 
 /// Comando IPC: telemetria de saúde do sistema anfitrião, armazenamento e banco.
 #[tauri::command]
@@ -269,3 +284,125 @@ pub async fn global_search(
 
     Ok(GlobalSearchResponse { results, total })
 }
+
+/// Comando IPC: lista todas as fichas de uma campanha (filtrando por is_npc se informado).
+#[tauri::command]
+pub async fn list_character_sheets(
+    state: tauri::AppHandle,
+    campaign_id: String,
+    is_npc: Option<bool>,
+) -> Result<ListCharacterSheetsResponse, AppError> {
+    let app_state = state.state::<AppState>();
+    let repo = crate::infrastructure::database::character_sheet_repository::SqliteCharacterSheetRepository::new(
+        app_state.db.clone(),
+        app_state.media_processor.clone(),
+    );
+    let use_case = ListCharacterSheetsUseCase::new(repo);
+    use_case.execute(&campaign_id, is_npc).await
+}
+
+/// Comando IPC: obtém uma ficha por ID.
+#[tauri::command]
+pub async fn get_character_sheet(
+    state: tauri::AppHandle,
+    id: String,
+) -> Result<GetCharacterSheetResponse, AppError> {
+    let app_state = state.state::<AppState>();
+    let repo = crate::infrastructure::database::character_sheet_repository::SqliteCharacterSheetRepository::new(
+        app_state.db.clone(),
+        app_state.media_processor.clone(),
+    );
+    let use_case = GetCharacterSheetUseCase::new(repo);
+    use_case.execute(&id).await
+}
+
+/// Comando IPC: cria uma nova ficha de personagem.
+#[tauri::command]
+pub async fn create_character_sheet(
+    state: tauri::AppHandle,
+    input: CreateCharacterSheetCommand,
+) -> Result<CreateCharacterSheetResponse, AppError> {
+    let app_state = state.state::<AppState>();
+    let repo = crate::infrastructure::database::character_sheet_repository::SqliteCharacterSheetRepository::new(
+        app_state.db.clone(),
+        app_state.media_processor.clone(),
+    );
+    let use_case = CreateCharacterSheetUseCase::new(repo);
+    use_case.execute(input).await
+}
+
+/// Comando IPC: atualiza uma ficha existente.
+#[tauri::command]
+pub async fn update_character_sheet(
+    state: tauri::AppHandle,
+    input: UpdateCharacterSheetCommand,
+) -> Result<UpdateCharacterSheetResponse, AppError> {
+    let app_state = state.state::<AppState>();
+    let repo = crate::infrastructure::database::character_sheet_repository::SqliteCharacterSheetRepository::new(
+        app_state.db.clone(),
+        app_state.media_processor.clone(),
+    );
+    let use_case = UpdateCharacterSheetUseCase::new(repo);
+    use_case.execute(input).await
+}
+
+/// Comando IPC: anexa entrada de evolução/XP à ficha.
+#[tauri::command]
+pub async fn append_evolution_log(
+    state: tauri::AppHandle,
+    input: AppendEvolutionLogCommand,
+) -> Result<AppendEvolutionLogResponse, AppError> {
+    let app_state = state.state::<AppState>();
+    let repo = crate::infrastructure::database::character_sheet_repository::SqliteCharacterSheetRepository::new(
+        app_state.db.clone(),
+        app_state.media_processor.clone(),
+    );
+    let use_case = AppendEvolutionLogUseCase::new(repo);
+    use_case.execute(input).await
+}
+
+/// Comando IPC: faz upload do retrato do personagem.
+#[tauri::command]
+pub async fn upload_sheet_portrait(
+    state: tauri::AppHandle,
+    input: UploadSheetPortraitCommand,
+) -> Result<UploadSheetPortraitResponse, AppError> {
+    let app_state = state.state::<AppState>();
+    let repo = crate::infrastructure::database::character_sheet_repository::SqliteCharacterSheetRepository::new(
+        app_state.db.clone(),
+        app_state.media_processor.clone(),
+    );
+    let use_case = UploadSheetPortraitUseCase::new(repo);
+    use_case.execute(input).await
+}
+
+/// Comando IPC: faz upload do token de batalha.
+#[tauri::command]
+pub async fn upload_sheet_token(
+    state: tauri::AppHandle,
+    input: UploadSheetTokenCommand,
+) -> Result<UploadSheetTokenResponse, AppError> {
+    let app_state = state.state::<AppState>();
+    let repo = crate::infrastructure::database::character_sheet_repository::SqliteCharacterSheetRepository::new(
+        app_state.db.clone(),
+        app_state.media_processor.clone(),
+    );
+    let use_case = UploadSheetTokenUseCase::new(repo);
+    use_case.execute(input).await
+}
+
+/// Comando IPC: exclui uma ficha de personagem.
+#[tauri::command]
+pub async fn delete_character_sheet(
+    state: tauri::AppHandle,
+    input: DeleteCharacterSheetCommand,
+) -> Result<(), AppError> {
+    let app_state = state.state::<AppState>();
+    let repo = crate::infrastructure::database::character_sheet_repository::SqliteCharacterSheetRepository::new(
+        app_state.db.clone(),
+        app_state.media_processor.clone(),
+    );
+    let use_case = DeleteCharacterSheetUseCase::new(repo);
+    use_case.execute(input).await
+}
+

@@ -645,6 +645,76 @@ Quando o Command Palette (ou qualquer outro disparador) chama navigateToEntity, 
 - npm run build: build de producao concluido sem avisos
 - npx vitest run: 1 teste passando
 
+## 29. Motor de Kanban de Missões (Passo 13/50)
+
+O motor de Kanban de missões permite ao narrador gerenciar as missões da party em um quadro multi-colunas com drag-and-drop, ordenação persistida, filtros avançados e indicadores visuais de progresso, integrado ao banco SQLite e ao Dark Mode.
+
+### 29.1 Backend (Rust)
+
+Localizado em `src-tauri/src/{domain,application,infrastructure,presentation}/quest/`:
+
+- **Migration `0004_quest_metadata.sql`:** adiciona colunas `faction_or_patron`, `icon_name` e `archived_at` à tabela `quests` (existente desde a `0001`).
+- **Domain** (`domain/quest/`): entidades `Quest`, `QuestSummary`, `QuestDto`; enums `QuestStatus` (BACKLOG, ACTIVE, IN_PROGRESS, COMPLETED, FAILED, ARCHIVED), `QuestPriority` (LOW, MEDIUM, HIGH, URGENT), `QuestDifficulty` (TRIVIAL, EASY, MODERATE, HARD, DEADLY); trait `QuestRepository`; `QuestError`; marcador DDD `QuestModule`.
+- **Application** (`application/quest/`): DTOs `CreateQuestCommand`, `GetQuestResponse`, `ListQuestsResponse`, `UpdateQuestCommand`, `MoveReorderQuestCommand`, `QuickCreateQuestCommand`, `DeleteQuestCommand`, `ListQuestsFilters`; casos de uso `ListQuestsUseCase`, `CreateQuestUseCase`, `GetQuestUseCase`, `UpdateQuestUseCase`, `MoveReorderQuestUseCase`, `QuickCreateQuestUseCase`, `DeleteQuestUseCase`.
+- **Infrastructure** (`infrastructure/database/quest_repository.rs`): implementação SQLx do `QuestRepository` com *fractional indexing* (sort_order espaçado por 10000) para reordenação atômica de drag-and-drop entre colunas, cálculo de `sort_order` ao criar, definição automática de `archived_at` ao entrar/sair de ARCHIVED.
+- **Presentation** (`presentation/quest_commands.rs`): comandos IPC `list_quests`, `get_quest`, `create_quest`, `update_quest`, `move_and_reorder_quest`, `quick_create_quest`, `delete_quest`.
+- **AppState**: `quest_repo: SqliteQuestRepository` injetado via `Manager::manage`.
+- **main.rs**: 7 novos comandos IPC registrados no `invoke_handler`.
+- Módulos registrados em `domain/mod.rs`, `application/mod.rs`, `infrastructure/database/mod.rs`, `presentation/mod.rs`.
+
+### 29.2 Frontend (React/TypeScript)
+
+Localizado em `src/modules/campaign/quests/`:
+
+- **types.ts**: contratos TypeScript espelhando o backend (`Quest`, `QuestSummaryDto`, `QuestStatus`, `QuestPriority`, `QuestDifficulty`, comandos, filtros, modo de visualização) + configs estáticas `QUEST_STATUSES`, `QUEST_PRIORITIES`, `QUEST_DIFFICULTIES`, `DEFAULT_COLUMN_ORDER`.
+- **ipc.ts**: cliente IPC tipado para todos os 7 comandos via Tauri `invoke`.
+- **store.ts**: Zustand store `useQuestStore` com estado reativo de missões, filtros, seleção, atualização otimista para drag-and-drop (commit/rollback) e derivados (`getFilteredQuests`, `getQuestsByStatus`).
+- **page.tsx**: tela completa com cabeçalho da campanha, barra de filtros, board Kanban (ou lista compacta), modal de criação rápida, toast de exclusão, indicação de salvamento.
+- **components/**: `QuestKanbanBoard` (DndContext com 6 colunas), `QuestKanbanColumn` (header colapsável com contador), `QuestKanbanCard` (card com prioridade, dificuldade, barra de progresso de objetivos), `QuestFilters` (busca, filtros multi-seleção, modo kanban/lista), `QuestCreateModal` (modal de criação com validação).
+- **Dark Mode**: alinhado aos tokens CSS `--dm-bg-obsidian`, `--dm-bg-slate`, `--dm-accent-gold`, fonte JetBrains Mono para dados numéricos.
+- **Dependência:** `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities`.
+
+### 29.3 Atalhos de teclado
+
+| Atalho | Ação |
+|--------|------|
+| F2 | Editar célula (quando integrado à grade) |
+| Enter | Confirmar edição de título |
+| Esc | Cancelar edição / fechar modal |
+
+
+## 29. Motor de Kanban de Missões — Detalhamento Completo (Passo 14/50)
+
+O motor de Kanban de missões foi expandido com uma experiência completa de inspeção e edição profunda, permitindo ao narrador compreender todos os detalhes de uma missão, rastrear sub-objetivos, mapear consequências positivas e negativas, vincular entidades do mundo e registrar o desfecho histórico da campanha.
+
+### 29.1 Backend (Rust)
+
+Localizado em `src-tauri/src/{domain,application,infrastructure,presentation}/quest/`:
+
+- **Migration `0005_quest_relations_and_outcomes.sql`:** adiciona colunas `outcome_notes`, `outcome_resolved_at`, `resolution_status`, `linked_entities_json` à tabela `quests`; cria a tabela `quest_outcome_history` para auditoria de desfechos.
+- **Domain** (`domain/quest/`): novos tipos `QuestDetailDto`, `QuestLinkedEntity`, `QuestOutcomeHistory`, `UpdateQuestDetailsInput`, `ResolveQuestOutcomeInput`; métodos `find_detail_by_id`, `update_details`, `resolve_outcome` no trait `QuestRepository`.
+- **Application** (`application/quest/`): DTOs `QuestDetailResponse`, `UpdateQuestDetailsCommand`, `ResolveQuestOutcomeCommand`, `QuestOutcomeHistoryDto`, `QuestLinkedEntityDto`; casos de uso `GetQuestDetailsUseCase`, `UpdateQuestDetailsUseCase`, `ResolveQuestOutcomeUseCase`.
+- **Infrastructure** (`infrastructure/database/quest_repository.rs`): implementação SQLx dos novos métodos com transação atômica para resolução de desfecho (inserção em `quest_outcome_history` + atualização da quest).
+- **Presentation** (`presentation/quest_commands.rs`): comandos IPC `get_quest_details`, `update_quest_details`, `resolve_quest_outcome` (além do existente `delete_quest`).
+
+### 29.2 Frontend (React/TypeScript)
+
+Localizado em `src/modules/campaign/quests/`:
+
+- **types.ts:** novos tipos `QuestDetailDto`, `QuestLinkedEntity`, `QuestOutcomeHistory`, `UpdateQuestDetailsCommand`, `ResolveQuestOutcomeCommand`, `QuestDetailResponse`, `UpdateQuestDetailsResponse`, `ResolveQuestOutcomeResponse`.
+- **ipc.ts:** funções `getQuestDetails`, `updateQuestDetails`, `resolveQuestOutcome`.
+- **store.ts:** estado `selectedQuestDetail` com ações `setSelectedQuestDetail`, `setQuestDetail`, `clearSelectedQuestDetail`.
+- **components/QuestDetailModal.tsx:** modal imersivo (split drawer) com cabeçalho de comando e status, barra de fórmulas (fx), barra de progresso de objetivos (1500ms) e salvamento forçado (Ctrl+S).
+- **page.tsx:** integração do modal de detalhes ao clique nos cards do Kanban, com atualização reativa do cache do Kanban após edições.
+
+### 29.3 Atalhos de teclado
+
+| Atalho | Ação |
+|--------|------|
+| F2 | Editar célula (quando integrado à grade) |
+| Enter | Confirmar edição de título |
+| Esc | Cancelar edição / fechar modal |
+
 ## 28. Motor de Planilhas (Passo 12/50)
 
 O motor de planilhas permite ao narrador criar, editar e gerenciar pastas de trabalho eletrônicas estilo Excel/LibreOffice Calc dentro da campanha, com persistência no SQLite, importação/exportação .xlsx/.csv e engine de células própria.
@@ -683,4 +753,96 @@ Localizado em `src/modules/campaign/spreadsheets/`:
 | Enter | Confirmar edição |
 | Esc | Cancelar edição |
 
+## 30. Aba Fichas de Personagens (Passo 15/50)
 
+A aba "Fichas" permite ao narrador gerenciar fichas de personagens (PCs e NPCs) da campanha, com CRUD completo, estúdio de retratos e tokens de batalha (TokenForgeModal), controle de XP/evolução, anotações secretas do GM e integração com o motor de sistemas de RPG (RuleSystem) para templates de ficha do sistema ativo.
+
+### 30.1 Backend (Rust)
+
+Localizado em `src-tauri/src/{domain,application,infrastructure,presentation}/character_sheet/` e `src-tauri/src/presentation/commands.rs`:
+
+- **Domain** (`domain/character_sheet/`): entidades `CharacterSheet`, `CharacterSheetSummary`, comandos de entrada `CreateCharacterSheetInput`, `UpdateCharacterSheetInput`, `AppendEvolutionLogInput`, `UploadSheetPortraitInput`, `UploadSheetTokenInput`, `CropRect`, respostas tipadas, `CharacterSheetError` e trait `CharacterSheetRepository` (`create`, `find_by_id`, `list_by_campaign`, `list_player_sheets`, `list_all_by_campaign`, `update`, `delete`, `append_evolution_log`, `upload_portrait`, `upload_token`).
+- **Application** (`application/character_sheet/`): DTOs serializados via serde para IPC e casos de uso `ListCharacterSheetsUseCase`, `CreateCharacterSheetUseCase`, `GetCharacterSheetUseCase`, `UpdateCharacterSheetUseCase`, `AppendEvolutionLogUseCase`, `UploadSheetPortraitUseCase`, `UploadSheetTokenUseCase`, `DeleteCharacterSheetUseCase`.
+- **Infrastructure** (`infrastructure/database/character_sheet_repository.rs`): implementação SQLx da tabela `character_sheets` (já existente na migration `0001`), com anexação atômica de XP (soma de deltas do `xp_log_json`) e upload de retrato/token via `ImageProcessorService` (perfis `Portrait`/`Token`, categorias `Portraits`/`Tokens`).
+- **Presentation** (`presentation/commands.rs`): comandos IPC `list_character_sheets`, `get_character_sheet`, `create_character_sheet`, `update_character_sheet`, `append_evolution_log`, `upload_sheet_portrait`, `upload_sheet_token`, `delete_character_sheet`.
+- **AppState**: `character_sheet_repo: SqliteCharacterSheetRepository` injetado via `Manager::manage` (recebe `ImageProcessorService`).
+- **main.rs**: 8 novos comandos de ficha registrados no `invoke_handler`.
+
+### 30.2 Frontend (React/TypeScript)
+
+Localizado em `src/modules/campaign/spreadsheets/` e `src/modules/campaign/pages/sheets.tsx`:
+
+- **types.ts:** contratos TypeScript espelhando o backend (`CharacterSheet`, `CharacterSheetSummary`, `SheetKind`, `CropRect` e comandos/respostas de CRUD, XP, upload e exclusão).
+- **ipc.ts:** cliente IPC tipado para os 8 comandos de ficha.
+- **store.ts:** Zustand store `useCharacterSheetStore` com `sheets`, `activeSheet`, `isLoading`, `error` e ações `fetchSheets`, `createSheet`, `updateSheet`, `deleteSheet`, `selectSheet`, `appendEvolutionLog`, `uploadPortrait`, `uploadToken`, `clear`.
+- **components/:** `CharacterSheetPage` (galeria + detalhamento com sub-abas Ficha do Sistema / Evolução & XP / Anotações do Mestre), `CharacterSheetGallery`, `CharacterSheetCard`, `CharacterSheetFormModal`, `TokenForgeModal` (estúdio de retrato/token), `XpTracker`, `MasterNotesEditor`.
+- **pages/sheets.tsx:** bridge para o Navigation Registry (`@modules/campaign/pages/sheets`).
+- **WorkspaceTabs.tsx:** a aba `sheets` agora renderiza `CharacterSheetPage` (substituindo o placeholder `EmptyState`).
+- **Integração RuleSystem:** `useActiveRuleSystem` fornece o label do sistema de regras, validação de payload (`validateSheetPayload`) e aplicação de template default (`getDefaultSheetTemplate`) na aba "Ficha do Sistema".
+
+### 30.3 Contratos de API / IPC
+
+| Comando | Payload de entrada | Payload de saída |
+|---------|-------------------|------------------|
+| `list_character_sheets` | `{ campaign_id, is_npc? }` | `{ sheets: CharacterSheetSummary[] }` |
+| `get_character_sheet` | `{ id }` | `{ sheet: CharacterSheet }` |
+| `create_character_sheet` | `CreateCharacterSheetCommand` | `{ sheet: CharacterSheet }` |
+| `update_character_sheet` | `UpdateCharacterSheetCommand` | `{ sheet: CharacterSheet }` |
+| `append_evolution_log` | `AppendEvolutionLogCommand` | `{ sheet_id, xp_total, new_level }` |
+| `upload_sheet_portrait` | `UploadSheetPortraitCommand` | `{ sheet_id, portrait_path, thumbnail_path }` |
+| `upload_sheet_token` | `UploadSheetTokenCommand` | `{ sheet_id, token_path, thumbnail_path }` |
+| `delete_character_sheet` | `DeleteCharacterSheetCommand` | `void` |
+
+### 30.4 Qualidade estática (Passo 15/50)
+
+- `cargo clippy -- -D warnings`: 0 alertas
+- `cargo test`: 23 testes passando
+- `npx tsc --noEmit`: 0 erros
+- `npx eslint --max-warnings 0`: 0 erros
+- `npx prettier --check`: todos os arquivos formatados
+- `npm run build`: build de produção concluído sem avisos
+- `npx vitest run`: 1 teste passando
+
+## 31. Template de Ficha AD&D 2E e Motor de Regras Clássicas (Passo 16/50)
+
+O template de ficha AD&D 2E implementa um motor de regras puro e deterministico baseado nas tabelas oficiais do Player's Handbook (2nd Edition), acoplado ao container polimórfico da aba Fichas.
+
+### 31.1 Motor de Regras (`add2eRulesEngine.ts`)
+
+Modulo puro, 100% testado (37 testes unitarios) contendo todas as tabelas classicas do PHB 2e:
+
+- **Força (3-25 + Excepcional 18/01-18/00):** Ajuste de acerto, dano, peso permitido, carga máxima, abrir portas, dobrar barras
+- **Destreza (3-25):** Ajuste de reação, ataque à distância, CA defensiva
+- **Constituição (3-25):** PV por dado de vida (diferenciando Guerreiro vs Nao-Guerreiro), choque de sistema, ressurreição, veneno, regeneração
+- **Inteligência (3-25):** Idiomas adicionais, nível máximo de magia, chance de aprender, magias por nível, imunidade a ilusões
+- **Sabedoria (3-25):** Defesa mágica, magias divinas bônus, falha de magia, imunidade a magias mentais
+- **Carisma (3-25):** Máximo de seguidores, base de lealdade, ajuste de reação
+
+Também inclui cálculo de CA descendente (-10 a 10) com breakdown completo, THAC0 efetivo, encumbrance baseado no peso permitido da Força, e peso do inventário (10 moedas = 1 lb).
+
+### 31.2 Componente React (`Add2eCharacterSheet.tsx`)
+
+Interface organizada em seções táticas com tipografia `JetBrains Mono` (`tabular-nums`) para números:
+
+- **Cabeçalho Identitário:** Raça, classe(s), kit, nível, alinhamento, divindade, idade, altura, peso, idiomas
+- **Painel de Atributos:** Valores base + ajustes calculados em tempo real para todos os 6 atributos
+- **Combate & Defesa:** PV com controles rápidos (-1/-5/+1/+5), CA descendente com breakdown (base, armadura, escudo, destreza, mágico), CA sem escudo, CA surpresa, CA toque, THAC0 efetivo, tabela de armas equipadas com Speed Factor integrado à iniciativa
+- **Jogadas de Proteção:** 5 jogadas clássicas com base, modificador, valor final e botão de rolagem rápida (1d20)
+- **Perícias:** Perícias com armas (slots, nível) e não-armadas (atributo vinculado, modificador, valor alvo)
+- **Habilidades de Ladino:** 8 habilidades percentuais com rolagem d100 (condicional para classe Ladino)
+- **Expulsão de Mortos-Vivos:** Campo para resultado (condicional para Clérigo/Paladino)
+- **Grimório de Magias:** Slots por círculo (1º-9º), magias conhecidas com toggle memorizada/lançada, botão "Descanso Completo"
+- **Inventário & Carga:** Carteira de moedas (PP/PO/PE/PS/PC), equipamento com peso, estado de carga visual (Sem Carga/Leve/Moderada/Pesada/Severa)
+- **Anotações Secretas do GM:** Campo de texto privado
+
+### 31.3 Autosave & Persistência
+
+Todos os campos estão conectados ao estado local com debounce de 800ms, sincronizado via comando IPC `update_character_sheet` que persiste o `system_data_json` no backend SQLite.
+
+### 31.4 Qualidade estática (Passo 16/50)
+
+- `npx tsc --noEmit`: 0 erros
+- `npx eslint --max-warnings 0`: 0 erros
+- `npx prettier --check`: todos os arquivos formatados
+- `npm run build`: build de produção concluído sem avisos
+- `npx vitest run`: 38 testes passando (1 existente + 37 novos do motor de regras)

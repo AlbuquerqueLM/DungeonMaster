@@ -6,10 +6,15 @@
 use crate::application::quest::dto::{
     CreateQuestCommand, CreateQuestResponse, DeleteQuestCommand, GetQuestResponse,
     ListQuestsResponse, MoveReorderQuestCommand, MoveReorderQuestResponse,
-    QuickCreateQuestCommand, QuickCreateQuestResponse, UpdateQuestCommand,
+    QuickCreateQuestCommand, QuickCreateQuestResponse, QuestDetailResponse,
+    ResolveQuestOutcomeCommand, ResolveQuestOutcomeResponse, UpdateQuestCommand,
+    UpdateQuestDetailsCommand, UpdateQuestDetailsResponse,
 };
 use crate::domain::quest::repository::QuestRepository;
-use crate::domain::quest::{QuestStatus, QuickCreateQuestInput};
+use crate::domain::quest::{
+    QuestStatus, QuickCreateQuestInput, ResolveQuestOutcomeInput,
+    UpdateQuestDetailsInput,
+};
 use crate::infrastructure::database::quest_repository::SqliteQuestRepository;
 /// Caso de uso: listar missões de uma campanha (ordenadas por sort_order).
 pub struct ListQuestsUseCase {
@@ -149,6 +154,66 @@ impl DeleteQuestUseCase {
             .await?
             .ok_or_else(|| crate::error::AppError::NotFound(format!("missão não encontrada: {}", input.id)))?;
         self.repo.delete(&input.id).await
+    }
+}
+
+/// Caso de uso: obter missão detalhada (hidratada).
+pub struct GetQuestDetailsUseCase {
+    repo: SqliteQuestRepository,
+}
+
+impl GetQuestDetailsUseCase {
+    pub fn new(repo: SqliteQuestRepository) -> Self {
+        Self { repo }
+    }
+
+    pub async fn execute(&self, id: &str) -> Result<QuestDetailResponse, crate::error::AppError> {
+        let detail = self
+            .repo
+            .find_detail_by_id(id)
+            .await?
+            .ok_or_else(|| crate::error::AppError::NotFound(format!("missão não encontrada: {id}")))?;
+        Ok(QuestDetailResponse { quest: detail })
+    }
+}
+
+/// Caso de uso: atualizar detalhes granulares da missão.
+pub struct UpdateQuestDetailsUseCase {
+    repo: SqliteQuestRepository,
+}
+
+impl UpdateQuestDetailsUseCase {
+    pub fn new(repo: SqliteQuestRepository) -> Self {
+        Self { repo }
+    }
+
+    pub async fn execute(
+        &self,
+        input: UpdateQuestDetailsCommand,
+    ) -> Result<UpdateQuestDetailsResponse, crate::error::AppError> {
+        let domain_input: UpdateQuestDetailsInput = input.clone().into();
+        let detail = self.repo.update_details(&input.id, domain_input).await?;
+        Ok(UpdateQuestDetailsResponse { quest: detail })
+    }
+}
+
+/// Caso de uso: resolver desfecho de missão (encerramento).
+pub struct ResolveQuestOutcomeUseCase {
+    repo: SqliteQuestRepository,
+}
+
+impl ResolveQuestOutcomeUseCase {
+    pub fn new(repo: SqliteQuestRepository) -> Self {
+        Self { repo }
+    }
+
+    pub async fn execute(
+        &self,
+        input: ResolveQuestOutcomeCommand,
+    ) -> Result<ResolveQuestOutcomeResponse, crate::error::AppError> {
+        let domain_input: ResolveQuestOutcomeInput = input.into();
+        let detail = self.repo.resolve_outcome(domain_input).await?;
+        Ok(ResolveQuestOutcomeResponse { quest: detail })
     }
 }
 

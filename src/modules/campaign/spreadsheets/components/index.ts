@@ -1,9 +1,11 @@
 /* ============================================================================
-   DungeonMaster — Spreadsheet Components Barrel (Passo 12/50)
+   DungeonMaster — Componentes de Fichas Barrel (Passo 15/50)
    ============================================================================ */
 
-export { SpreadsheetFileManager } from './SpreadsheetFileManager';
-export { FormulaBar } from './FormulaBar';
-export { Toolbar } from './Toolbar';
-export { SheetTabs } from './SheetTabs';
-export { SpreadsheetGrid } from './SpreadsheetGrid';
+export { CharacterSheetPage } from './CharacterSheetPage';
+export { CharacterSheetGallery } from './CharacterSheetGallery';
+export { CharacterSheetCard } from './CharacterSheetCard';
+export { CharacterSheetFormModal } from './CharacterSheetFormModal';
+export { TokenForgeModal } from './TokenForgeModal';
+export { XpTracker } from './XpTracker';
+export { MasterNotesEditor } from './MasterNotesEditor';

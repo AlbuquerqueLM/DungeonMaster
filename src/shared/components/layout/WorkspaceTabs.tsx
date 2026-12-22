@@ -13,6 +13,7 @@ import { findTabById, TOTAL_TABS } from '@core/navigation';
 import { withModuleErrorBoundary } from './ModuleErrorBoundary';
 import type { NavTabId } from '@core/navigation';
 import { NarrationCanvasPage } from '@modules/campaign/narrations';
+import { CharacterSheetPage } from '@modules/campaign/spreadsheets/components';
 
 /* ============================================================================
    Placeholder views para cada aba (scaffolding Passo 05/50).
@@ -55,16 +56,6 @@ function QuestsView() {
       icon="🏁"
       title="Missões"
       description="Kanban de missões com objetivos, consequências positivas e negativas, e recompensas."
-    />
-  );
-}
-
-function SheetsView() {
-  return (
-    <EmptyState
-      icon="📋"
-      title="Fichas de Personagens"
-      description="Fichas de PCs e NPCs com atributos, PV/Vitalidade/Fadiga, inventário e notas secretas do GM."
     />
   );
 }
@@ -254,7 +245,7 @@ const TAB_VIEW_COMPONENTS: Record<NavTabId, React.ComponentType<Record<string, u
   narrations: NarrationsView,
   spreadsheets: SpreadsheetsView,
   quests: QuestsView,
-  sheets: SheetsView,
+  sheets: CharacterSheetPage,
   'world-map': WorldMapView,
   'regional-maps': RegionalMapsView,
   locations: LocationsView,

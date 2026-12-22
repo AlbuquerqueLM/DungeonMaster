@@ -6,7 +6,8 @@
 #[allow(unused_imports)]
 use crate::infrastructure::database::DatabasePool;
 use crate::domain::quest::{
-    CreateQuestInput, MoveReorderQuestInput, Quest, QuestSummary, UpdateQuestInput,
+    CreateQuestInput, MoveReorderQuestInput, Quest, QuestDetailDto, QuestSummary,
+    ResolveQuestOutcomeInput, UpdateQuestDetailsInput, UpdateQuestInput,
 };
 use serde::Serialize;
 
@@ -42,6 +43,25 @@ pub trait QuestRepository: Send + Sync {
 
     /// Contagem de missões concluídas (status = COMPLETED).
     async fn count_completed(&self, campaign_id: &str) -> Result<i64, crate::error::AppError>;
+
+    /// Busca missão detalhada (hidratada com entidades vinculadas e histórico de desfecho).
+    async fn find_detail_by_id(
+        &self,
+        id: &str,
+    ) -> Result<Option<QuestDetailDto>, crate::error::AppError>;
+
+    /// Atualiza detalhes granulares da missão.
+    async fn update_details(
+        &self,
+        id: &str,
+        input: UpdateQuestDetailsInput,
+    ) -> Result<QuestDetailDto, crate::error::AppError>;
+
+    /// Resolve o desfecho de uma missão (encerramento com relatório real da mesa).
+    async fn resolve_outcome(
+        &self,
+        input: ResolveQuestOutcomeInput,
+    ) -> Result<QuestDetailDto, crate::error::AppError>;
 }
 
 /// DTO de resumo de progresso de missão para o dashboard.

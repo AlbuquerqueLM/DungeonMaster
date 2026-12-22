@@ -7,7 +7,6 @@
 import { useCallback } from 'react';
 import { Input } from '@shared/components/ui';
 import { Button } from '@shared/components/ui';
-import { Badge } from '@shared/components/ui';
 import { RpgIcon } from '@shared/components/icons';
 import type {
   QuestDifficulty,
@@ -50,7 +49,8 @@ export function QuestFilters({
 
   const isStatusActive = (status: QuestStatus) => filters.status.includes(status);
   const isPriorityActive = (priority: QuestPriority) => filters.priority.includes(priority);
-  const isDifficultyActive = (difficulty: QuestDifficulty) => filters.difficulty.includes(difficulty);
+  const isDifficultyActive = (difficulty: QuestDifficulty) =>
+    filters.difficulty.includes(difficulty);
 
   const handleViewModeChange = useCallback(
     (mode: QuestViewMode) => onSetViewMode(mode),
@@ -58,15 +58,15 @@ export function QuestFilters({
   );
 
   return (
-    <div className="dm-bg-elevated dm-border-subtle border-b px-4 py-3 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+    <div className="dm-bg-elevated dm-border-subtle flex flex-col gap-2 border-b px-4 py-3 md:flex-row md:items-center md:justify-between">
       {/* Busca */}
-      <div className="flex items-center gap-2 w-full md:w-auto flex-1 md:flex-1 md:max-w-md">
+      <div className="flex w-full flex-1 items-center gap-2 md:w-auto md:max-w-md md:flex-1">
         <RpgIcon name="lucide:search" size="xs" className="dm-text-muted" />
         <Input
           value={filters.query}
           onChange={(e) => onQueryChange(e.target.value)}
           placeholder="Buscar missão por título…"
-          className="text-xs pl-8 w-full md:w-full"
+          className="w-full pl-8 text-xs md:w-full"
         />
       </div>
 
@@ -79,7 +79,7 @@ export function QuestFilters({
               key={s.id}
               onClick={() => onToggleStatus(s.id)}
               className={[
-                'flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors whitespace-nowrap',
+                'flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1 text-xs transition-colors',
                 isActive
                   ? 'bg-gold/20 border-gold/50 text-gold'
                   : 'dm-text-muted hover:dm-text-primary hover:bg-interactive/50 border-transparent',
@@ -97,48 +97,50 @@ export function QuestFilters({
         {QUEST_PRIORITIES.map((p) => {
           const isActive = isPriorityActive(p.id);
           return (
-            <Badge
+            <button
               key={p.id}
               onClick={() => onTogglePriority(p.id)}
-              variant={isActive ? 'gold' : 'slate'}
-              className="cursor-pointer dm-text-[10px] hover:opacity-80 transition-opacity"
-              style={{ borderColor: p.color }}
+              className={[
+                'dm-text-xs dm-font-mono whitespace-nowrap rounded-full border px-2 py-0.5 transition-colors',
+                isActive
+                  ? `border-${p.color === '#10B981' ? 'emerald' : p.color === '#6366F1' ? 'indigo' : p.color === '#F59E0B' ? 'amber' : 'rose'}-500 text-${p.color === '#10B981' ? 'emerald' : p.color === '#6366F1' ? 'indigo' : p.color === '#F59E0B' ? 'amber' : 'rose'}-600 bg-${p.color === '#10B981' ? 'emerald' : p.color === '#6366F1' ? 'indigo' : p.color === '#F59E0B' ? 'amber' : 'rose'}-50/20`
+                  : 'dm-text-muted hover:dm-text-primary hover:bg-interactive/50 border-transparent',
+              ].join('')}
             >
               {p.label}
-            </Badge>
+            </button>
           );
         })}
         {QUEST_DIFFICULTIES.map((d) => {
           const isActive = isDifficultyActive(d.id);
           return (
-            <Badge
+            <button
               key={d.id}
               onClick={() => onToggleDifficulty(d.id)}
-              variant={isActive ? 'arcane' : 'slate'}
-              className="cursor-pointer dm-text-[10px] hover:opacity-80 transition-opacity"
+              className={[
+                'dm-text-xs dm-font-mono whitespace-nowrap rounded-full border px-2 py-0.5 transition-colors',
+                isActive
+                  ? 'border-arcane text-arcane-600 bg-arcane-50/20'
+                  : 'dm-text-muted hover:dm-text-primary hover:bg-interactive/50 border-transparent',
+              ].join('')}
             >
               {d.label}
-            </Badge>
+            </button>
           );
         })}
       </div>
 
       {/* Ações à direita */}
-      <div className="flex items-center gap-2 w-full md:w-auto justify-end md:justify-end">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onToggleIncludeArchived}
-          className="text-xs"
-        >
+      <div className="flex w-full items-center justify-end gap-2 md:w-auto md:justify-end">
+        <Button variant="ghost" size="sm" onClick={onToggleIncludeArchived} className="text-xs">
           {filters.includeArchived ? 'Ocultar Arquivadas' : 'Mostrar Arquivadas'}
         </Button>
-        <div className="flex items-center gap-1 text-[10px] dm-text-muted">
+        <div className="dm-text-muted flex items-center gap-1 text-[10px]">
           <span>{totalQuests}</span>
           <span>missões</span>
         </div>
         <Button
-          variant={filters.viewMode === 'kanban' ? 'gold' : 'ghost'}
+          variant={filters.viewMode === 'kanban' ? 'primary-gold' : 'ghost'}
           size="sm"
           onClick={() => handleViewModeChange('kanban')}
           className="text-xs"
@@ -147,7 +149,7 @@ export function QuestFilters({
           <RpgIcon name="game-icons:kanban" size="xs" variant="default" />
         </Button>
         <Button
-          variant={filters.viewMode === 'list' ? 'gold' : 'ghost'}
+          variant={filters.viewMode === 'list' ? 'primary-gold' : 'ghost'}
           size="sm"
           onClick={() => handleViewModeChange('list')}
           className="text-xs"

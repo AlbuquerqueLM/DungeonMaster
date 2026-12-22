@@ -7,16 +7,36 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import type {
+  AppendEvolutionLogCommand,
+  AppendEvolutionLogResponse,
   Cell,
   CellDataType,
   CellFormat,
+  CharacterSheet,
+  CharacterSheetSummary,
+  CreateCharacterSheetCommand,
   SelectionState,
   Sheet,
   Spreadsheet,
   SpreadsheetSummary,
+  UpdateCharacterSheetCommand,
+  UploadSheetPortraitCommand,
+  UploadSheetPortraitResponse,
+  UploadSheetTokenCommand,
+  UploadSheetTokenResponse,
   ViewportState,
   WorkbookData,
 } from './types';
+import {
+  appendEvolutionLog,
+  createCharacterSheet,
+  deleteCharacterSheet,
+  getCharacterSheet,
+  listCharacterSheets,
+  uploadSheetPortrait,
+  uploadSheetToken,
+  updateCharacterSheet,
+} from './ipc';
 
 export interface SpreadsheetStore {
   // Planilha ativa
@@ -351,6 +371,195 @@ export const useSpreadsheetStore = create<SpreadsheetStore>()(
         isSaving: false,
         lastSavedAt: null,
         saveDebounceTimer: null,
+      }),
+  }))
+);
+
+/* ============================================================================
+   Fichas de personagens - Store (Passo 15/50)
+   Estado reativo e acoes assincronas sobre os comandos IPC de fichas.
+   ============================================================================ */
+
+export interface CharacterSheetStore {
+  sheets: CharacterSheetSummary[];
+  activeSheet: CharacterSheet | null;
+  isLoading: boolean;
+  error: string | null;
+
+  setSheets: (sheets: CharacterSheetSummary[]) => void;
+  setActiveSheet: (sheet: CharacterSheet | null) => void;
+  setLoading: (loading: boolean) => void;
+  setError: (error: string | null) => void;
+  clearError: () => void;
+
+  fetchSheets: (campaignId: string, isNpc?: boolean) => Promise<void>;
+  createSheet: (input: CreateCharacterSheetCommand) => Promise<CharacterSheet>;
+  updateSheet: (input: UpdateCharacterSheetCommand) => Promise<CharacterSheet>;
+  deleteSheet: (id: string) => Promise<void>;
+  selectSheet: (id: string) => Promise<void>;
+  appendEvolutionLog: (input: AppendEvolutionLogCommand) => Promise<AppendEvolutionLogResponse>;
+  uploadPortrait: (input: UploadSheetPortraitCommand) => Promise<UploadSheetPortraitResponse>;
+  uploadToken: (input: UploadSheetTokenCommand) => Promise<UploadSheetTokenResponse>;
+
+  clear: () => void;
+}
+
+export const useCharacterSheetStore = create<CharacterSheetStore>()(
+  immer((set) => ({
+    sheets: [],
+    activeSheet: null,
+    isLoading: false,
+    error: null,
+
+    setSheets: (sheets) => set({ sheets }),
+
+    setActiveSheet: (sheet) => set({ activeSheet: sheet }),
+
+    setLoading: (loading) => set({ isLoading: loading }),
+
+    setError: (error) => set({ error }),
+
+    clearError: () => set({ error: null }),
+
+    fetchSheets: async (campaignId, isNpc) => {
+      set({ isLoading: true, error: null });
+      try {
+        const { sheets } = await listCharacterSheets(campaignId, isNpc);
+        set({ sheets, isLoading: false });
+      } catch (err) {
+        set({
+          error: err instanceof Error ? err.message : 'Erro ao carregar fichas',
+          isLoading: false,
+        });
+      }
+    },
+
+    createSheet: async (input) => {
+      set({ isLoading: true, error: null });
+      try {
+        const { sheet } = await createCharacterSheet(input);
+        set((state) => ({
+          sheets: [...state.sheets, sheet],
+          isLoading: false,
+          activeSheet: sheet,
+        }));
+        return sheet;
+      } catch (err) {
+        set({
+          error: err instanceof Error ? err.message : 'Erro ao criar ficha',
+          isLoading: false,
+        });
+        throw err;
+      }
+    },
+
+    updateSheet: async (input) => {
+      set({ isLoading: true, error: null });
+      try {
+        const { sheet } = await updateCharacterSheet(input);
+        set((state) => ({
+          sheets: state.sheets.map((s) => (s.id === sheet.id ? sheet : s)),
+          activeSheet: state.activeSheet?.id === sheet.id ? sheet : state.activeSheet,
+          isLoading: false,
+        }));
+        return sheet;
+      } catch (err) {
+        set({
+          error: err instanceof Error ? err.message : 'Erro ao atualizar ficha',
+          isLoading: false,
+        });
+        throw err;
+      }
+    },
+
+    deleteSheet: async (id) => {
+      set({ isLoading: true, error: null });
+      try {
+        await deleteCharacterSheet({ id });
+        set((state) => ({
+          sheets: state.sheets.filter((s) => s.id !== id),
+          activeSheet: state.activeSheet?.id === id ? null : state.activeSheet,
+          isLoading: false,
+        }));
+      } catch (err) {
+        set({
+          error: err instanceof Error ? err.message : 'Erro ao excluir ficha',
+          isLoading: false,
+        });
+        throw err;
+      }
+    },
+
+    selectSheet: async (id) => {
+      set({ isLoading: true, error: null });
+      try {
+        const { sheet } = await getCharacterSheet(id);
+        set({ activeSheet: sheet, isLoading: false });
+      } catch (err) {
+        set({
+          error: err instanceof Error ? err.message : 'Erro ao carregar ficha',
+          isLoading: false,
+        });
+        throw err;
+      }
+    },
+
+    appendEvolutionLog: async (input) => {
+      set({ error: null });
+      try {
+        return await appendEvolutionLog(input);
+      } catch (err) {
+        set({ error: err instanceof Error ? err.message : 'Erro ao registrar XP' });
+        throw err;
+      }
+    },
+
+    uploadPortrait: async (input) => {
+      set({ error: null });
+      try {
+        const res = await uploadSheetPortrait(input);
+        set((state) => ({
+          sheets: state.sheets.map((s) =>
+            s.id === input.sheet_id ? { ...s, portrait_path: res.portrait_path } : s
+          ),
+          activeSheet:
+            state.activeSheet?.id === input.sheet_id
+              ? { ...state.activeSheet, portrait_path: res.portrait_path }
+              : state.activeSheet,
+        }));
+        return res;
+      } catch (err) {
+        set({ error: err instanceof Error ? err.message : 'Erro ao enviar retrato' });
+        throw err;
+      }
+    },
+
+    uploadToken: async (input) => {
+      set({ error: null });
+      try {
+        const res = await uploadSheetToken(input);
+        set((state) => ({
+          sheets: state.sheets.map((s) =>
+            s.id === input.sheet_id ? { ...s, token_path: res.token_path } : s
+          ),
+          activeSheet:
+            state.activeSheet?.id === input.sheet_id
+              ? { ...state.activeSheet, token_path: res.token_path }
+              : state.activeSheet,
+        }));
+        return res;
+      } catch (err) {
+        set({ error: err instanceof Error ? err.message : 'Erro ao enviar token' });
+        throw err;
+      }
+    },
+
+    clear: () =>
+      set({
+        sheets: [],
+        activeSheet: null,
+        isLoading: false,
+        error: null,
       }),
   }))
 );

@@ -6,6 +6,7 @@ pub mod rule_system;
 pub mod narration;
 pub mod quest;
 pub mod spreadsheet;
+pub mod character_sheet;
 
 pub mod health;
 
@@ -29,5 +30,6 @@ pub fn domain_modules() -> Vec<&'static str> {
         narration::NarrationModule.name(),
         quest::QuestModule.name(),
         spreadsheet::SpreadsheetModule.name(),
+        character_sheet::CharacterSheetModule.name(),
     ]
 }

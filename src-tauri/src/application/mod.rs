@@ -1,7 +1,9 @@
 pub mod campaign;
+pub mod cartography;
 pub mod dashboard;
 pub mod dto;
 pub mod narration;
 pub mod quest;
 pub mod spreadsheet;
+pub mod character_sheet;
 pub mod use_cases;

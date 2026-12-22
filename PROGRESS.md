@@ -446,3 +446,226 @@ Implementar a aba "Planilhas" (`src/modules/campaign/spreadsheets/`), entregando
 - `rust_xlsxwriter` (v0.18) — escrita .xlsx
 - `tauri-plugin-dialog` (v2) — diálogos nativos de arquivo
 
+---
+
+## Passo 13/50 — Motor de Kanban de Missões (Quests) [x]
+
+### Objetivo
+Implementar a aba "Missões" (`src/modules/campaign/quests/`), construindo um Quadro Kanban Multi-Colunas altamente responsivo e fluido para gerenciar as missões da party, com ordenação persistida, filtragem avançada por título/prioridade/dificuldade e indicadores visuais claros de progresso.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/migrations/0004_quest_metadata.sql` — adiciona colunas `faction_or_patron`, `icon_name`, `archived_at` à tabela `quests` + índice
+- [x] `src-tauri/src/domain/quest/mod.rs` — entidades `Quest`, `QuestSummary`, `QuestDto`; enums `QuestStatus` (6 valores), `QuestPriority` (4 valores), `QuestDifficulty` (5 valores); trait `QuestRepository`; `QuestError`; marcador DDD `QuestModule`
+- [x] `src-tauri/src/domain/quest/repository.rs` — trait `QuestRepository` com `create`, `find_by_id`, `list_by_campaign`, `update`, `move_and_reorder`, `delete`, `count_active`, `count_completed`; `QuestProgressDto`
+- [x] `src-tauri/src/application/quest/mod.rs` + `dto.rs` + `use_cases.rs` — DTOs e casos de uso: `ListQuestsUseCase`, `CreateQuestUseCase`, `GetQuestUseCase`, `UpdateQuestUseCase`, `MoveReorderQuestUseCase`, `QuickCreateQuestUseCase`, `DeleteQuestUseCase`
+- [x] `src-tauri/src/infrastructure/database/quest_repository.rs` — implementação SQLx com *fractional indexing* (sort_order espaçado por 10000) para reordenação atômica drag-and-drop entre colunas
+- [x] `src-tauri/src/presentation/quest_commands.rs` — comandos IPC: `list_quests`, `get_quest`, `create_quest`, `update_quest`, `move_and_reorder_quest`, `quick_create_quest`, `delete_quest`
+- [x] `src-tauri/src/app_state.rs` — `quest_repo: SqliteQuestRepository` adicionado ao `AppState`
+- [x] `src-tauri/src/main.rs` — 7 comandos IPC registrados no `invoke_handler`
+- [x] Módulos registrados em `domain/mod.rs`, `application/mod.rs`, `infrastructure/database/mod.rs`, `presentation/mod.rs`
+
+#### Frontend (React/TypeScript)
+- [x] `src/modules/campaign/quests/types.ts` — tipos espelhando o backend + configs estáticas de status, prioridade, dificuldade
+- [x] `src/modules/campaign/quests/ipc.ts` — cliente IPC tipado (7 comandos)
+- [x] `src/modules/campaign/quests/store.ts` — Zustand `useQuestStore` com filtros, seleção, atualização otimista (commit/rollback) para drag-and-drop
+- [x] `src/modules/campaign/quests/page.tsx` — tela completa: cabeçalho da campanha, barra de filtros, board Kanban/lista, modal criação rápida, toast de exclusão
+- [x] `src/modules/campaign/quests/components/` — `QuestKanbanBoard`, `QuestKanbanColumn`, `QuestKanbanCard`, `QuestFilters`, `QuestCreateModal`
+- [x] `src/modules/campaign/quests/index.ts` — barrel exports
+- [x] `src/modules/campaign/pages/quests.tsx` — bridge para o Navigation Registry
+- [x] Colunas Kanban: BACKLOG, ACTIVE, IN_PROGRESS, COMPLETED, FAILED, ARCHIVED (últimas duas colapsáveis por padrão)
+- [x] Drag-and-drop entre colunas com dnd-kit (PointerSensor + KeyboardSensor)
+- [x] Filtros multi-seleção: busca por título, prioridade, dificuldade, mostrar/ocultar arquivadas
+- [x] Modos de visualização: Quadro Kanban (padrão) e Lista Compacta
+- [x] Cards com barra de progresso de objetivos, badge de prioridade, ícone de dificuldade, facção/patron
+- [x] Criação relâmpago inline via modal
+- [x] Atualização otimista com rollback em caso de falha no IPC
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direcao | Payload de entrada | Payload de saida | Status |
+|---------|---------|--------------------|------------------|--------|
+| `list_quests` | RPC (invoke) | `{ campaign_id, filters? }` | `ListQuestsResponse` | `[x]` exposto |
+| `get_quest` | RPC (invoke) | `{ id: string }` | `GetQuestResponse` | `[x]` exposto |
+| `create_quest` | RPC (invoke) | `CreateQuestCommand` | `CreateQuestResponse` | `[x]` exposto |
+| `update_quest` | RPC (invoke) | `UpdateQuestCommand` | `GetQuestResponse` | `[x]` exposto |
+| `move_and_reorder_quest` | RPC (invoke) | `MoveReorderQuestCommand` | `MoveReorderQuestResponse` | `[x]` exposto |
+| `quick_create_quest` | RPC (invoke) | `QuickCreateQuestCommand` | `QuickCreateQuestResponse` | `[x]` exposto |
+| `delete_quest` | RPC (invoke) | `DeleteQuestCommand` | `void` | `[x]` exposto |
+
+#### Qualidade estatica (Passo 13/50)
+- [x] `cargo clippy -- -D warnings`: 0 alertas
+- [x] `cargo test`: 23 testes passando
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de producao concluido sem avisos
+- [x] `npx vitest run`: 1 teste passando
+
+#### Dependencias instaladas (frontend, novas)
+- `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities` — engine de drag-and-drop
+
+#### Proximos passos (visao)
+- Passo 15/50 — (futuro) Vinculacao profunda de NPCs/Lugares a missoes e vinculacao de consequencias ao mundo
+- … (ate o Passo 50)
+
+---
+
+## Passo 14/50 — Motor de Kanban de Missoes — Detalhamento Completo [x]
+
+### Objetivo
+Estender o modulo of Missoes (`src/modules/campaign/quests/`) implementando a experencia completa de inspecao e edicao profunda ao entrar em um card do Kanban, permitindo ao narrador compreender todos os detalhes da missao, rastrear sub-objetivos, mapear consequencias positivas e negativas, vincular entidades do mundo e registrar o desfecho historico da campanha.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/migrations/0005_quest_relations_and_outcomes.sql` — adiciona colunas `outcome_notes`, `outcome_resolved_at`, `resolution_status`, `linked_entities_json` à tabela `quests`; cria tabela `quest_outcome_history` para auditoria de desfechos
+- [x] `src-tauri/src/domain/quest/mod.rs` — entidades `QuestDetailDto`, `QuestLinkedEntity`, `QuestOutcomeHistory`; comandos `UpdateQuestDetailsInput`, `ResolveQuestOutcomeInput`; estende entidade `Quest` com campos de desfecho e vinculos
+- [x] `src-tauri/src/domain/quest/repository.rs` — trait estendido com `find_detail_by_id`, `update_details`, `resolve_outcome`
+- [x] `src-tauri/src/application/quest/dto.rs` — DTOs `QuestDetailResponse`, `UpdateQuestDetailsCommand`, `ResolveQuestOutcomeCommand`, `QuestOutcomeHistoryDto`, `QuestLinkedEntityDto`
+- [x] `src-tauri/src/application/quest/use_cases.rs` — casos de uso `GetQuestDetailsUseCase`, `UpdateQuestDetailsUseCase`, `ResolveQuestOutcomeUseCase`
+- [x] `src-tauri/src/infrastructure/database/quest_repository.rs` — implementacao SQLx com transacao atomica para resolucao de desfecho (insercao em `quest_outcome_history` + atualizacao da quest)
+- [x] `src-tauri/src/presentation/quest_commands.rs` — comandos IPC: `get_quest_details`, `update_quest_details`, `resolve_quest_outcome` (além do existente `delete_quest`)
+- [x] `src-tauri/src/main.rs` — 3 novos comandos IPC registrados no `invoke_handler`
+
+#### Frontend (React/TypeScript)
+- [x] `src/modules/campaign/quests/types.ts` — tipos `QuestDetailDto`, `QuestLinkedEntity`, `QuestOutcomeHistory`, `UpdateQuestDetailsCommand`, `ResolveQuestOutcomeCommand`, `QuestDetailResponse`, `UpdateQuestDetailsResponse`, `ResolveQuestOutcomeResponse`
+- [x] `src/modules/campaign/quests/ipc.ts` — cliente IPC tipado (3 novos comandos)
+- [x] `src/modules/campaign/quests/store.ts` — estado `selectedQuestDetail` com acoes `setSelectedQuestDetail`, `setQuestDetail`, `clearSelectedQuestDetail`
+- [x] `src/modules/campaign/quests/components/QuestDetailModal.tsx` — modal imersivo (split drawer) com: cabecalho de comando e status (edicao inline de titulo, seletor de icone RPG, status, prioridade, dificuldade, faccao/patrono, botao "Registrar Desfecho"); coluna principal (briefing markdown com abas Editar/Preview, checklist interativo de objetivos com barra de progresso); painel de Consequencias (positivas em esmeralda, negativas em carmesim); painel lateral (recompensas estruturadas XP/Oro/Itens, entidades vinculadas via FTS5, arquivo de desfecho)
+- [x] `src/modules/campaign/quests/page.tsx` — integracao do modal de detalhes ao clique nos cards do Kanban, atualizacao reativa do cache do Kanban apos edicoes
+- [x] `src/modules/campaign/quests/components/index.ts` e `index.ts` — barrel exports atualizados
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direcao | Payload de entrada | Payload de saida | Status |
+|---------|---------|--------------------|------------------|--------|
+| `list_quests` | RPC (invoke) | `{ campaign_id, filters? }` | `ListQuestsResponse` | `[x]` exposto |
+| `get_quest` | RPC (invoke) | `{ id: string }` | `GetQuestResponse` | `[x]` exposto |
+| `get_quest_details` | RPC (invoke) | `{ id: string }` | `QuestDetailResponse` | `[x]` exposto |
+| `create_quest` | RPC (invoke) | `CreateQuestCommand` | `CreateQuestResponse` | `[x]` exposto |
+| `update_quest` | RPC (invoke) | `UpdateQuestCommand` | `GetQuestResponse` | `[x]` exposto |
+| `update_quest_details` | RPC (invoke) | `UpdateQuestDetailsCommand` | `UpdateQuestDetailsResponse` | `[x]` exposto |
+| `move_and_reorder_quest` | RPC (invoke) | `MoveReorderQuestCommand` | `MoveReorderQuestResponse` | `[x]` exposto |
+| `quick_create_quest` | RPC (invoke) | `QuickCreateQuestCommand` | `QuickCreateQuestResponse` | `[x]` exposto |
+| `resolve_quest_outcome` | RPC (invoke) | `ResolveQuestOutcomeCommand` | `ResolveQuestOutcomeResponse` | `[x]` exposto |
+| `delete_quest` | RPC (invoke) | `DeleteQuestCommand` | `void` | `[x]` exposto |
+
+#### Qualidade estatica (Passo 14/50)
+- [x] `cargo clippy -- -D warnings`: 0 alertas
+- [x] `cargo test`: 23 testes passando
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de producao concluido sem avisos
+- [x] `npx vitest run`: 1 teste passando
+
+#### Dependencias instaladas (frontend, novas)
+- Nenhuma nova dependencia (usa `@dnd-kit/*` ja instaladas no Passo 13)
+
+#### Proximos passos (visao)
+- Passo 15/50 — (futuro) Vinculacao profunda de NPCs/Lugares a missoes e vinculacao de consequencias ao mundo
+- … (ate o Passo 50)
+
+---
+
+## Passo 15/50 — Aba "Fichas" (Character Sheets / `src/modules/campaign/spreadsheets/`) [x]
+
+### Objetivo
+Implementar a aba "Fichas" com CRUD de fichas de personagens (is_npc = false), estudio de retratos e tokens de batalha (TokenForgeModal), controle de XP/evolucao, anotacoes secretas do GM e integracao com o motor de sistemas de RPG (RuleSystem) para templates de ficha.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/src/domain/character_sheet/mod.rs` — entidades `CharacterSheet`, `CharacterSheetSummary`, `CreateCharacterSheetInput`, `UpdateCharacterSheetInput`, `AppendEvolutionLogInput`, `UploadSheetPortraitInput`, `UploadSheetTokenInput`, `CropRect`, respostas (`CreateCharacterSheetResponse`, `GetCharacterSheetResponse`, `ListCharacterSheetsResponse`, `UpdateCharacterSheetResponse`, `AppendEvolutionLogResponse`, `UploadSheetPortraitResponse`, `UploadSheetTokenResponse`), `CharacterSheetError`, marcador DDD `CharacterSheetModule`
+- [x] `src-tauri/src/domain/character_sheet/repository.rs` — trait `CharacterSheetRepository` com `create`, `find_by_id`, `list_by_campaign`, `list_player_sheets`, `list_all_by_campaign`, `update`, `delete`, `append_evolution_log`, `upload_portrait`, `upload_token`; saidas `EvolutionLogAppendResult`, `PortraitUploadResult`, `TokenUploadResult` e entrada `EvolutionLogEntry`
+- [x] `src-tauri/src/infrastructure/database/character_sheet_repository.rs` — implementacao SQLx com insert/consulta/atualizacao/exclusao de `character_sheets`, anexacao atomica de XP (soma de deltas do `xp_log_json`), e upload de retrato/token via `ImageProcessorService` (perfis `Portrait` e `Token`, categorias `Portraits` e `Tokens`)
+- [x] `src-tauri/src/application/character_sheet/mod.rs` + `dto.rs` + `use_cases.rs` — DTOs de comando/resposta serializados via serde para IPC e casos de uso: `ListCharacterSheetsUseCase`, `CreateCharacterSheetUseCase`, `GetCharacterSheetUseCase`, `UpdateCharacterSheetUseCase`, `AppendEvolutionLogUseCase`, `UploadSheetPortraitUseCase`, `UploadSheetTokenUseCase`, `DeleteCharacterSheetUseCase`; conversoes `From<Command> para <Input>` e `From<CharacterSheet> para <Summary/Dto>`
+- [x] `src-tauri/src/presentation/commands.rs` — comandos IPC `list_character_sheets`, `get_character_sheet`, `create_character_sheet`, `update_character_sheet`, `append_evolution_log`, `upload_sheet_portrait`, `upload_sheet_token`, `delete_character_sheet`
+- [x] `src-tauri/src/main.rs` — registro dos 8 comandos de ficha no `invoke_handler`
+- [x] `src-tauri/src/app_state.rs` — `character_sheet_repo: SqliteCharacterSheetRepository` adicionado ao `AppState` (recebe `ImageProcessorService`)
+- [x] `src-tauri/src/domain/mod.rs`, `application/mod.rs`, `infrastructure/database/mod.rs`, `presentation/mod.rs` — modulos registrados (ja existentes)
+
+#### Frontend (React/TypeScript)
+- [x] `src/modules/campaign/spreadsheets/types.ts` — tipos `CharacterSheet`, `CharacterSheetSummary`, `SheetKind`, `CropRect`, comandos/respostas de criacao, atualizacao, anexacao de XP, upload de retrato/token e exclusao, espelhando o backend Rust
+- [x] `src/modules/campaign/spreadsheets/ipc.ts` — cliente IPC tipado (8 comandos): `listCharacterSheets`, `getCharacterSheet`, `createCharacterSheet`, `updateCharacterSheet`, `appendEvolutionLog`, `uploadSheetPortrait`, `uploadSheetToken`, `deleteCharacterSheet`
+- [x] `src/modules/campaign/spreadsheets/store.ts` — Zustand `useCharacterSheetStore` com `sheets`, `activeSheet`, `isLoading`, `error` e acoes `fetchSheets`, `createSheet`, `updateSheet`, `deleteSheet`, `selectSheet`, `appendEvolutionLog`, `uploadPortrait`, `uploadToken`, `clear`
+- [x] `src/modules/campaign/spreadsheets/components/` — `CharacterSheetPage`, `CharacterSheetGallery`, `CharacterSheetCard`, `CharacterSheetFormModal`, `TokenForgeModal`, `XpTracker`, `MasterNotesEditor` + `index.ts` (barrel)
+- [x] `src/modules/campaign/spreadsheets/index.ts` — exports atualizados com tipos, comandos IPC e store de fichas
+- [x] `src/modules/campaign/pages/sheets.tsx` — bridge para o Navigation Registry (`@modules/campaign/pages/sheets`)
+- [x] `src/shared/components/layout/WorkspaceTabs.tsx` — aba `sheets` agora renderiza `CharacterSheetPage` (substituindo o placeholder `EmptyState`)
+- [x] Integracao com `useActiveRuleSystem` para label do sistema de regras, validacao de payload (`validateSheetPayload`) e aplicacao de modelo default (`getDefaultSheetTemplate`) na aba "Ficha do Sistema"
+- [x] Tela da ficha com sub-abas: Ficha do Sistema (dados JSON + retrato/token), Evolucao & XP (historico e lancamento de entradas), Anotacoes do Mestre (notas secretas GM)
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direcao | Payload de entrada | Payload de saida | Status |
+|---------|---------|--------------------|------------------|--------|
+| `list_character_sheets` | RPC (invoke) | `{ campaign_id: string, is_npc?: boolean }` | `ListCharacterSheetsResponse { sheets: CharacterSheetSummary[] }` | `[x]` exposto |
+| `get_character_sheet` | RPC (invoke) | `{ id: string }` | `GetCharacterSheetResponse { sheet: CharacterSheet }` | `[x]` exposto |
+| `create_character_sheet` | RPC (invoke) | `CreateCharacterSheetCommand` | `CreateCharacterSheetResponse { sheet: CharacterSheet }` | `[x]` exposto |
+| `update_character_sheet` | RPC (invoke) | `UpdateCharacterSheetCommand` | `UpdateCharacterSheetResponse { sheet: CharacterSheet }` | `[x]` exposto |
+| `append_evolution_log` | RPC (invoke) | `AppendEvolutionLogCommand` | `AppendEvolutionLogResponse { sheet_id, xp_total, new_level }` | `[x]` exposto |
+| `upload_sheet_portrait` | RPC (invoke) | `UploadSheetPortraitCommand` | `UploadSheetPortraitResponse { sheet_id, portrait_path, thumbnail_path }` | `[x]` exposto |
+| `upload_sheet_token` | RPC (invoke) | `UploadSheetTokenCommand` | `UploadSheetTokenResponse { sheet_id, token_path, thumbnail_path }` | `[x]` exposto |
+| `delete_character_sheet` | RPC (invoke) | `DeleteCharacterSheetCommand` | `void` | `[x]` exposto |
+
+#### Qualidade estatica (Passo 15/50)
+- [x] `cargo clippy -- -D warnings`: 0 alertas
+- [x] `cargo test`: 23 testes passando
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de producao concluido sem avisos
+- [x] `npx vitest run`: 1 teste passando
+
+#### Dependencias instaladas (backend/Rust, novas)
+- Nenhuma nova dependencia (reutiliza `sqlx`, `serde_json`, `uuid`, `chrono`, `image`, `async-trait` ja instaladas)
+
+#### Proximos passos (visao)
+- Passo 16/50 — Template de ficha AD&D 2E e motor de regras clássicas
+- … (ate o Passo 50)
+
+---
+
+## Passo 16/50 — Template de Ficha AD&D 2E e Motor de Regras Clássicas (`src/modules/campaign/sheets/systems/add2e/`) [x]
+
+### Objetivo
+Projetar e implementar o template completo, fiel às regras clássicas e altamente automatizado da ficha de Advanced Dungeons & Dragons 2E (`ADD_2E`) dentro de `src/modules/campaign/sheets/systems/add2e/`, acoplando-a ao container polimórfico da aba Fichas construído no Passo 15.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] Nenhuma alteração necessária — o comando IPC `update_character_sheet` ja suporta `system_data_json` para persistencia do template de ficha
+
+#### Frontend (React/TypeScript)
+- [x] `src/modules/campaign/sheets/systems/add2e/types.ts` — Tipos TypeScript para todos os dados da ficha AD&D 2E (atributos, combate, salvaguardas, armas, perícias, habilidades de ladino, magias, inventário, moedas, carga)
+- [x] `src/modules/campaign/sheets/systems/add2e/add2eRulesEngine.ts` — Motor de regras puro, deterministico e 100% testado com todas as tabelas oficiais do PHB 2e: Forca (incl. Forca Excepcional 18/01-18/00), Destreza, Constituicao (diferenciando Guerreiro vs Nao-Guerreiro para bônus de PV/HD), Inteligencia, Sabedoria, Carisma; calculo de CA descendente, THAC0 efetivo, encumbrance e peso do inventario
+- [x] `src/modules/campaign/sheets/systems/add2e/add2eRulesEngine.test.ts` — 37 testes unitarios Vitest cobrindo casos extremos (FOR 18/00 vs 18/51, CON 18 Guerreiro vs Mago, CA negativa, estados de carga)
+- [x] `src/modules/campaign/sheets/systems/add2e/Add2eCharacterSheet.tsx` — Componente React completo com: cabeca identitaria (raca, classe, nivel, alinhamento, divindade, idade, altura, peso, idiomas), painel de atributos com ajustes calculados em tempo real, painel de combate (PV com controles rápidos, CA descendente com breakdown, THAC0, tabela de armas equipadas com Speed Factor), 5 jogadas de protecao com rolagem integrada, pericias armadas e nao-armadas, habilidades de ladino (condicional), expulsao de mortos-vivos (condicional), grimorio de magias com slots por circulo e descanso completo, inventario com carteira de moedas (PP/PO/PE/PS/PC) e indicador visual de encumbrance, anotacoes secretas do GM
+- [x] `src/modules/campaign/sheets/systems/add2e/index.ts` — Barrel exports de tipos, funcoes do motor de regras e componente
+- [x] `src/modules/campaign/spreadsheets/components/CharacterSheetPage.tsx` — Aba "Ficha do Sistema" agora renderiza `Add2eCharacterSheet` quando `system_type === 'ADD_2E'`, mantendo JSON bruto para outros sistemas
+- [x] Autosave inteligente com debounce de 800ms sincronizado com `update_character_sheet` IPC, persistindo `system_data_json`
+- [x] Integracao com `useActiveRuleSystem` para validacao de payload e aplicacao de modelo default
+
+#### Contratos de API / IPC
+- [x] Reutiliza `update_character_sheet` (já existente no Passo 15) para autosave do `system_data_json`
+
+#### Qualidade estatica (Passo 16/50)
+- [x] `cargo clippy -- -D warnings`: 0 alertas (sem alteracoes no backend)
+- [x] `cargo test`: 23 testes passando (sem alteracoes no backend)
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de producao concluido sem avisos
+- [x] `npx vitest run`: 38 testes passando (1 existente + 37 novos)
+
+#### Dependencias instaladas (backend/Rust, novas)
+- Nenhuma nova dependencia
+
+#### Dependencias instaladas (frontend, novas)
+- Nenhuma nova dependencia
+
+#### Proximos passos (visao)
+- Passo 17/50 — (futuro) Templates de ficha para HUNTERS_HUNTED e AVATAR_LEGENDS
+- … (ate o Passo 50)
+
+

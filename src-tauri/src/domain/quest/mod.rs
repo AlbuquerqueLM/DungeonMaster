@@ -229,6 +229,10 @@ pub struct Quest {
     pub icon_name: Option<String>,
     pub sort_order: i32,
     pub archived_at: Option<String>,
+    pub outcome_notes: Option<String>,
+    pub outcome_resolved_at: Option<String>,
+    pub resolution_status: Option<String>,
+    pub linked_entities_json: String,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -320,6 +324,86 @@ pub struct QuestDto {
     pub archived_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,
+}
+
+/// Entidade vinculada a uma missão (NPC ou lugar).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct QuestLinkedEntity {
+    pub entity_type: String, // 'npc' | 'location' | 'character'
+    pub entity_id: String,
+    pub name: String,
+}
+
+/// Histórico de desfecho de uma missão (auditoria do que aconteceu na mesa).
+#[derive(Debug, Clone, Serialize)]
+pub struct QuestOutcomeHistory {
+    pub id: String,
+    pub quest_id: String,
+    pub campaign_id: String,
+    pub resolution_status: String,
+    pub outcome_notes: Option<String>,
+    pub applied_consequences_summary: Option<String>,
+    pub session_timestamp: String,
+    pub created_at: String,
+}
+
+/// DTO de missão detalhada (hidratada com entidades vinculadas e histórico).
+#[derive(Debug, Clone, Serialize)]
+pub struct QuestDetailDto {
+    pub id: String,
+    pub campaign_id: String,
+    pub title: String,
+    pub status: QuestStatus,
+    pub priority: QuestPriority,
+    pub difficulty: QuestDifficulty,
+    pub description: Option<String>,
+    pub objectives_json: String,
+    pub objectives_completed: i32,
+    pub objectives_total: i32,
+    pub positive_consequences: Option<String>,
+    pub negative_consequences: Option<String>,
+    pub rewards_json: String,
+    pub faction_or_patron: Option<String>,
+    pub icon_name: Option<String>,
+    pub sort_order: i32,
+    pub archived_at: Option<String>,
+    pub outcome_notes: Option<String>,
+    pub outcome_resolved_at: Option<String>,
+    pub resolution_status: Option<String>,
+    pub linked_entities_json: String,
+    pub linked_entities: Vec<QuestLinkedEntity>,
+    pub outcome_history: Vec<QuestOutcomeHistory>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+/// Comando de atualização granular de detalhes da missão.
+#[derive(Debug, Clone, Deserialize)]
+pub struct UpdateQuestDetailsInput {
+    pub title: Option<String>,
+    pub status: Option<QuestStatus>,
+    pub priority: Option<QuestPriority>,
+    pub difficulty: Option<QuestDifficulty>,
+    pub description: Option<String>,
+    pub objectives_json: Option<String>,
+    pub objectives_completed: Option<i32>,
+    pub objectives_total: Option<i32>,
+    pub positive_consequences: Option<String>,
+    pub negative_consequences: Option<String>,
+    pub rewards_json: Option<String>,
+    pub faction_or_patron: Option<String>,
+    pub icon_name: Option<String>,
+    pub linked_entities_json: Option<String>,
+}
+
+/// Comando de resolução de desfecho (encerramento de missão).
+#[derive(Debug, Clone, Deserialize)]
+pub struct ResolveQuestOutcomeInput {
+    pub id: String,
+    pub resolution_status: QuestStatus, // COMPLETED | FAILED | ARCHIVED
+    pub outcome_notes: Option<String>,
+    pub applied_consequences_summary: Option<String>,
+    pub session_timestamp: Option<String>,
 }
 
 /// Erro específico de domínio de missão.

@@ -3,7 +3,8 @@
    Contratos TypeScript espelhando o backend Rust e o modelo de dados do Kanban.
    ============================================================================ */
 
-export type QuestStatus = 'BACKLOG' | 'ACTIVE' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED' | 'ARCHIVED';
+export type QuestStatus =
+  'BACKLOG' | 'ACTIVE' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED' | 'ARCHIVED';
 
 export type QuestPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 
@@ -27,6 +28,7 @@ export interface QuestDifficultyConfig {
   id: QuestDifficulty;
   label: string;
   icon: string;
+  color: string;
 }
 
 export interface Quest {
@@ -129,6 +131,93 @@ export interface QuickCreateQuestResponse {
 
 export interface DeleteQuestCommand {
   id: string;
+}
+
+/* --------------------------------------------------------------------------  
+   Detalhamento de missão (Passo 14/50).
+   -------------------------------------------------------------------------- */
+
+export interface QuestLinkedEntity {
+  entity_type: string; // 'npc' | 'location' | 'character'
+  entity_id: string;
+  name: string;
+}
+
+export interface QuestOutcomeHistory {
+  id: string;
+  quest_id: string;
+  campaign_id: string;
+  resolution_status: string;
+  outcome_notes: string | null;
+  applied_consequences_summary: string | null;
+  session_timestamp: string;
+  created_at: string;
+}
+
+export interface QuestDetailDto {
+  id: string;
+  campaign_id: string;
+  title: string;
+  status: QuestStatus;
+  priority: QuestPriority;
+  difficulty: QuestDifficulty;
+  description: string | null;
+  objectives_json: string;
+  objectives_completed: number;
+  objectives_total: number;
+  positive_consequences: string | null;
+  negative_consequences: string | null;
+  rewards_json: string;
+  faction_or_patron: string | null;
+  icon_name: string | null;
+  sort_order: number;
+  archived_at: string | null;
+  outcome_notes: string | null;
+  outcome_resolved_at: string | null;
+  resolution_status: string | null;
+  linked_entities_json: string;
+  linked_entities: QuestLinkedEntity[];
+  outcome_history: QuestOutcomeHistory[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UpdateQuestDetailsCommand {
+  id: string;
+  title?: string;
+  status?: QuestStatus;
+  priority?: QuestPriority;
+  difficulty?: QuestDifficulty;
+  description?: string;
+  objectives_json?: string;
+  objectives_completed?: number;
+  objectives_total?: number;
+  positive_consequences?: string;
+  negative_consequences?: string;
+  rewards_json?: string;
+  faction_or_patron?: string;
+  icon_name?: string;
+  linked_entities_json?: string;
+}
+
+export interface ResolveQuestOutcomeCommand {
+  id: string;
+  resolution_status: QuestStatus;
+  outcome_notes?: string;
+  applied_consequences_summary?: string;
+  session_timestamp?: string;
+}
+
+export interface QuestDetailResponse {
+  quest: QuestDetailDto;
+}
+
+export interface UpdateQuestDetailsResponse {
+  quest: QuestDetailDto;
+}
+
+export interface ResolveQuestOutcomeResponse {
+  quest: QuestDetailDto;
 }
 
 export interface ListQuestsFilters {

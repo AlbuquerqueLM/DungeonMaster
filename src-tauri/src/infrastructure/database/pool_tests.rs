@@ -52,7 +52,7 @@ async fn migrations_aplicam_limpo_e_schema_existe() {
 
     // A versão do schema deve estar registrada.
     let versao = pool.last_migration_version().await.unwrap();
-    assert_eq!(versao.as_deref(), Some("0003"));
+    assert_eq!(versao.as_deref(), Some("0005"));
 }
 
 #[tokio::test]

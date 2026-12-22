@@ -13,9 +13,14 @@ import type {
   ListQuestsResponse,
   MoveReorderQuestCommand,
   MoveReorderQuestResponse,
+  QuestDetailResponse,
   QuickCreateQuestCommand,
   QuickCreateQuestResponse,
+  ResolveQuestOutcomeCommand,
+  ResolveQuestOutcomeResponse,
   UpdateQuestCommand,
+  UpdateQuestDetailsCommand,
+  UpdateQuestDetailsResponse,
 } from './types';
 
 type InvokeArgs = Record<string, unknown>;
@@ -58,4 +63,25 @@ export async function quickCreateQuest(
 
 export async function deleteQuest(input: DeleteQuestCommand): Promise<void> {
   return invoke<void>('delete_quest', input as unknown as InvokeArgs);
+}
+
+export async function getQuestDetails(id: string): Promise<QuestDetailResponse> {
+  return invoke<QuestDetailResponse>('get_quest_details', {
+    id,
+  } as unknown as InvokeArgs);
+}
+
+export async function updateQuestDetails(
+  input: UpdateQuestDetailsCommand
+): Promise<UpdateQuestDetailsResponse> {
+  return invoke<UpdateQuestDetailsResponse>('update_quest_details', input as unknown as InvokeArgs);
+}
+
+export async function resolveQuestOutcome(
+  input: ResolveQuestOutcomeCommand
+): Promise<ResolveQuestOutcomeResponse> {
+  return invoke<ResolveQuestOutcomeResponse>(
+    'resolve_quest_outcome',
+    input as unknown as InvokeArgs
+  );
 }

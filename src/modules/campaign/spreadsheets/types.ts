@@ -186,3 +186,122 @@ export interface DmError {
   code: string;
   message: string;
 }
+
+/* ============================================================================
+   Fichas de personagens (Passo 15/50)
+   Contratos TypeScript espelhando o backend Rust de character_sheets.
+   ============================================================================ */
+
+export type SheetKind = 'player' | 'npc';
+
+export interface CharacterSheet {
+  id: string;
+  campaign_id: string;
+  title: string;
+  player_name: string;
+  is_npc: boolean;
+  portrait_path: string | null;
+  token_path: string | null;
+  system_data_json: string;
+  xp_log_json: string;
+  gm_secret_notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CharacterSheetSummary {
+  id: string;
+  campaign_id: string;
+  name: string;
+  player_name: string;
+  is_npc: boolean;
+  portrait_path: string | null;
+  token_path: string | null;
+  system_type: string;
+  xp_total: number;
+  level: number;
+  health_current: number;
+  health_max: number;
+  sort_order: number;
+  updated_at: string;
+}
+
+export interface CropRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface CreateCharacterSheetCommand {
+  campaign_id: string;
+  title: string;
+  player_name: string;
+  is_npc: boolean;
+  system_type: string;
+}
+
+export interface CreateCharacterSheetResponse {
+  sheet: CharacterSheet;
+}
+
+export interface GetCharacterSheetResponse {
+  sheet: CharacterSheet;
+}
+
+export interface ListCharacterSheetsResponse {
+  sheets: CharacterSheetSummary[];
+}
+
+export interface UpdateCharacterSheetCommand {
+  id: string;
+  name?: string;
+  player_name?: string;
+  system_data_json?: string;
+  gm_secret_notes?: string;
+}
+
+export interface UpdateCharacterSheetResponse {
+  sheet: CharacterSheet;
+}
+
+export interface AppendEvolutionLogCommand {
+  sheet_id: string;
+  session_name: string;
+  reason: string;
+  xp_delta: number;
+  new_level?: number;
+}
+
+export interface AppendEvolutionLogResponse {
+  sheet_id: string;
+  xp_total: number;
+  new_level: number | null;
+}
+
+export interface UploadSheetPortraitCommand {
+  sheet_id: string;
+  image_bytes: number[];
+  crop?: CropRect;
+}
+
+export interface UploadSheetPortraitResponse {
+  sheet_id: string;
+  portrait_path: string;
+  thumbnail_path: string | null;
+}
+
+export interface UploadSheetTokenCommand {
+  sheet_id: string;
+  token_bytes: number[];
+}
+
+export interface UploadSheetTokenResponse {
+  sheet_id: string;
+  token_path: string;
+  thumbnail_path: string | null;
+}
+
+export interface DeleteCharacterSheetCommand {
+  id: string;
+}

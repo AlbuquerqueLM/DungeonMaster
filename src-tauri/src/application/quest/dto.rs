@@ -6,8 +6,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::domain::quest::{
-    CreateQuestInput, MoveReorderQuestInput, Quest, QuestDto, QuickCreateQuestInput,
-    UpdateQuestInput,
+    CreateQuestInput, MoveReorderQuestInput, Quest, QuestDetailDto, QuestDto, QuickCreateQuestInput,
+    ResolveQuestOutcomeInput, UpdateQuestDetailsInput, UpdateQuestInput,
 };
 
 /// Resposta de criação de missão.
@@ -247,6 +247,111 @@ impl From<Quest> for QuestDto {
             archived_at: q.archived_at,
             created_at: q.created_at,
             updated_at: q.updated_at,
+        }
+    }
+}
+
+/// Resposta de obtenção de detalhes de missão.
+#[derive(Debug, Clone, Serialize)]
+pub struct QuestDetailResponse {
+    pub quest: QuestDetailDto,
+}
+
+/// Resposta de atualização de detalhes.
+#[derive(Debug, Clone, Serialize)]
+pub struct UpdateQuestDetailsResponse {
+    pub quest: QuestDetailDto,
+}
+
+/// Resposta de resolução de desfecho.
+#[derive(Debug, Clone, Serialize)]
+pub struct ResolveQuestOutcomeResponse {
+    pub quest: QuestDetailDto,
+}
+
+/// Comando de atualização granular de detalhes (entrada via IPC).
+#[derive(Debug, Clone, Deserialize)]
+pub struct UpdateQuestDetailsCommand {
+    pub id: String,
+    pub title: Option<String>,
+    pub status: Option<String>,
+    pub priority: Option<String>,
+    pub difficulty: Option<String>,
+    pub description: Option<String>,
+    pub objectives_json: Option<String>,
+    pub objectives_completed: Option<i32>,
+    pub objectives_total: Option<i32>,
+    pub positive_consequences: Option<String>,
+    pub negative_consequences: Option<String>,
+    pub rewards_json: Option<String>,
+    pub faction_or_patron: Option<String>,
+    pub icon_name: Option<String>,
+    pub linked_entities_json: Option<String>,
+}
+
+/// Comando de resolução de desfecho (encerramento de missão).
+#[derive(Debug, Clone, Deserialize)]
+pub struct ResolveQuestOutcomeCommand {
+    pub id: String,
+    pub resolution_status: String,
+    pub outcome_notes: Option<String>,
+    pub applied_consequences_summary: Option<String>,
+    pub session_timestamp: Option<String>,
+}
+
+/// Histórico de desfecho para resposta.
+#[derive(Debug, Clone, Serialize)]
+pub struct QuestOutcomeHistoryDto {
+    pub id: String,
+    pub quest_id: String,
+    pub campaign_id: String,
+    pub resolution_status: String,
+    pub outcome_notes: Option<String>,
+    pub applied_consequences_summary: Option<String>,
+    pub session_timestamp: String,
+    pub created_at: String,
+}
+
+/// Entidade vinculada para resposta.
+#[derive(Debug, Clone, Serialize)]
+pub struct QuestLinkedEntityDto {
+    pub entity_type: String,
+    pub entity_id: String,
+    pub name: String,
+}
+
+/// Converte UpdateQuestDetailsCommand para UpdateQuestDetailsInput.
+impl From<UpdateQuestDetailsCommand> for UpdateQuestDetailsInput {
+    fn from(cmd: UpdateQuestDetailsCommand) -> Self {
+        Self {
+            title: cmd.title,
+            status: cmd.status.as_deref().and_then(parse_status),
+            priority: cmd.priority.as_deref().and_then(parse_priority),
+            difficulty: cmd.difficulty.as_deref().and_then(parse_difficulty),
+            description: cmd.description,
+            objectives_json: cmd.objectives_json,
+            objectives_completed: cmd.objectives_completed,
+            objectives_total: cmd.objectives_total,
+            positive_consequences: cmd.positive_consequences,
+            negative_consequences: cmd.negative_consequences,
+            rewards_json: cmd.rewards_json,
+            faction_or_patron: cmd.faction_or_patron,
+            icon_name: cmd.icon_name,
+            linked_entities_json: cmd.linked_entities_json,
+        }
+    }
+}
+
+/// Converte ResolveQuestOutcomeCommand para ResolveQuestOutcomeInput.
+impl From<ResolveQuestOutcomeCommand> for ResolveQuestOutcomeInput {
+    fn from(cmd: ResolveQuestOutcomeCommand) -> Self {
+        Self {
+            id: cmd.id,
+            resolution_status: parse_status(&cmd.resolution_status)
+                .unwrap_or(crate::domain::quest::QuestStatus::Backlog),
+            outcome_notes: cmd.outcome_notes,
+            applied_consequences_summary: cmd.applied_consequences_summary,
+            session_timestamp: cmd.session_timestamp,
         }
     }
 }
