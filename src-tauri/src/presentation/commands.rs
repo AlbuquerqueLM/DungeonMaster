@@ -9,6 +9,8 @@ use crate::domain::rule_system::registry::RuleSystemRegistry;
 use crate::domain::rule_system::types::{MovementUnit, RuleSystemDto, SystemType};
 use crate::error::AppError;
 use crate::infrastructure::backup::BackupInfo;
+use crate::infrastructure::search::GlobalSearchService;
+use crate::infrastructure::search::dto::{GlobalSearchCommand, GlobalSearchResponse};
 
 /// Comando IPC: telemetria de saúde do sistema anfitrião, armazenamento e banco.
 #[tauri::command]
@@ -240,4 +242,30 @@ pub async fn get_system_metadata(
             .map(|m| m.label.clone())
             .collect(),
     })
+}
+
+/// Comando IPC: busca global no índice FTS5 por campanhas, fichas, NPCs,
+/// lugares, missões, narrações, planilhas e mapas.
+///
+/// Retorna resultados ranqueados por BM25 com snippets destacados (<mark>),
+/// filtrados estritamente pelo campaign_id ativo.
+#[tauri::command]
+pub async fn global_search(
+    handle: tauri::AppHandle,
+    input: GlobalSearchCommand,
+) -> Result<GlobalSearchResponse, AppError> {
+    let state = handle.state::<AppState>();
+    let service = GlobalSearchService::new(state.db.clone());
+    let results = service
+        .search(
+            &input.campaign_id,
+            &input.query,
+            input.entity_filters.as_deref(),
+            input.limit,
+        )
+        .await?;
+
+    let total = results.len() as i64;
+
+    Ok(GlobalSearchResponse { results, total })
 }

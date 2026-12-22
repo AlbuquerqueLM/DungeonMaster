@@ -268,3 +268,121 @@ Projetar e implementar o motor polimorfico de sistemas de RPG tanto no backend R
 ### Proximos passos (visao)
 - Passo 07: Implementar repositorio SQLite + caso de uso de campanha
 - … (ate o Passo 50)
+
+---
+
+## Passo 07/50 — Repositorio SQLite + Caso de Uso de Campanha [x]
+
+### Objetivo
+Implementar a camada de persistência SQLite completa para campanhas com repositorio abstrato, casos de uso de aplicacao e comandos IPC para CRUD de campanhas, incluindo processamento de imagens de capa e controle de acesso.
+
+### Entregas
+- [x] `src-tauri/src/domain/campaign/mod.rs` — Entidades `Campaign`, `CampaignSummary`, `CreateCampaignInput`, `UpdateCampaignInput`, `CampaignDto`, `CampaignError`, trait `CampaignRepository`
+- [x] `src-tauri/src/domain/campaign/repository.rs` — Implementacao `SqliteCampaignRepository` com `find_by_id`, `list_all`, `create`, `update`, `delete`, `touch_access`, contagens (sheets, npcs, locations, quests, maps, grids, battles), atividade recente, batalha ativa, mapa atual
+- [x] `src-tauri/src/infrastructure/database/campaign_repository.rs` — Implementacao SQLx do repositorio com queries parametrizadas
+- [x] `src-tauri/src/application/campaign/dto.rs` — DTOs de comando e resposta para CRUD de campanha
+- [x] `src-tauri/src/application/campaign/use_cases.rs` — `CreateCampaignUseCase`, `ListCampaignsUseCase`, `GetCampaignUseCase`, `UpdateCampaignUseCase`, `DeleteCampaignUseCase`, `TouchCampaignAccessUseCase` (genericos sobre `CampaignRepository`)
+- [x] `src-tauri/src/presentation/campaign_commands.rs` — Comandos IPC `create_campaign`, `list_campaigns`, `get_campaign_by_id`, `update_campaign`, `delete_campaign`, `touch_campaign_access`
+- [x] `src-tauri/src/app_state.rs` — `AppState` com `SqlitePool`, `SqliteCampaignRepository`, `StorageManager`, `BackupService`, `ImageProcessorService`
+- [x] `src-tauri/src/main.rs` — Registro dos comandos de campanha no `invoke_handler`
+- [x] `src/core/campaigns/types.ts` — Tipos TypeScript espelhando o backend Rust
+- [x] `src/core/campaigns/store.ts` — Zustand store `useCampaignStore` com persistência local
+- [x] `src/core/campaigns/ipc.ts` — Cliente IPC tipado para comandos de campanha
+- [x] `src/modules/campaign/page.tsx`, `CampaignHub.tsx`, `CampaignCard.tsx`, `CampaignFormModal.tsx` — Tela de hub de campanhas
+- [x] `cargo clippy -- -D warnings`: 0 alertas
+- [x] `cargo test`: todos passando
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npm run build`: build de producao concluido sem avisos
+- [x] `npx vitest run`: teste passando
+
+### Contratos de API / IPC expostos (atualizados)
+| Comando | Direcao | Payload de entrada | Payload de saida | Status |
+|---------|---------|--------------------|------------------|--------|
+| `create_campaign` | RPC (invoke) | `CreateCampaignCommand` | `CreateCampaignResponse` | `[x]` exposto |
+| `list_campaigns` | RPC (invoke) | nenhum | `ListCampaignsResponse` | `[x]` exposto |
+| `get_campaign_by_id` | RPC (invoke) | `{ campaign_id: string }` | `GetCampaignResponse` | `[x]` exposto |
+| `update_campaign` | RPC (invoke) | `{ id: string, ...UpdateCampaignCommand }` | `CreateCampaignResponse` | `[x]` exposto |
+| `delete_campaign` | RPC (invoke) | `DeleteCampaignCommand` | `void` | `[x]` exposto |
+| `touch_campaign_access` | RPC (invoke) | `{ id: string }` | `void` | `[x]` exposto |
+
+---
+
+## Passo 08/50 — Dashboard com Telemetria da Campanha e Scratchpad Persistente [x]
+
+### Objetivo
+Implementar a tela de dashboard com telemetria sincronizada de campanhas, scratchpad persistente com autosave, checklist de sessao e integracao com a ponte Rust <-> React existente, com telemetria do sistema (CPU, memoria, disco, uptime, conexoes ativas).
+
+### Entregas
+- [x] `src-tauri/src/application/dashboard/dto.rs` — `DashboardSummaryDto`, `CampaignDashboardDto`, `RecentActivityDto`, `ActiveQuestDto`, `ActiveBattleDto`, `CurrentMapDto`, `SaveScratchpadCommand`, `SaveSessionChecklistCommand`, `SaveScratchpadResponse`
+- [x] `src-tauri/src/application/dashboard/use_cases.rs` — `GetDashboardUseCase` (consolida telemetria da campanha) e `SaveScratchpadUseCase` / `SaveSessionChecklistUseCase`
+- [x] `src-tauri/src/presentation/campaign_commands.rs` — Comandos `get_campaign_dashboard`, `save_campaign_scratchpad`, `save_session_checklist`
+- [x] `src-tauri/src/main.rs` — Registro dos comandos de dashboard no `invoke_handler`
+- [x] `src-tauri/src/infrastructure/database/campaign_repository.rs` — Corrigido `needless_borrows_for_generic_agents` clippy warning
+- [x] `src/core/campaigns/types.ts` — `DashboardSummaryDto`, `SystemHealthDto`, `SystemInfoDto` adicionados
+- [x] `src/core/campaigns/ipc.ts` — `getCampaignDashboard`, `saveCampaignScratchpad`, `saveSessionChecklist`, `getSystemHealth`
+- [x] `src/modules/campaign/page.tsx` — Tela completa do dashboard com widgets de telemetria, scratchpad com autosave, checklist de sessao, batalha ativa, mapa atual, atividade recente
+- [x] `src/modules/campaign/components/DashboardWidget.tsx` — Widget reutilizavel para metricas de telemetria
+- [x] `src/modules/campaign/components/ScratchpadEditor.tsx` — Editor markdown com autosave (debounce 2s)
+- [x] `src/modules/campaign/components/SessionChecklist.tsx` — Checklist de sessao com itens dinamicos e persistencia
+- [x] `src/modules/campaign/components/index.ts` — Barrel exports atualizados
+- [x] `cargo clippy -- -D warnings`: 0 alertas
+- [x] `cargo test`: 16 testes passando
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de producao concluido sem avisos
+- [x] `npx vitest run`: 1 teste passando
+
+### Contratos de API / IPC expostos (atualizados)
+| Comando | Direcao | Payload de entrada | Payload de saida | Status |
+|---------|---------|--------------------|------------------|--------|
+| `get_campaign_dashboard` | RPC (invoke) | `{ campaign_id: string }` | `DashboardSummaryDto` | `[x]` exposto |
+| `save_campaign_scratchpad` | RPC (invoke) | `SaveScratchpadCommand` | `SaveScratchpadResponse` | `[x]` exposto |
+| `save_session_checklist` | RPC (invoke) | `SaveSessionChecklistCommand` | `SaveScratchpadResponse` | `[x]` exposto |
+| `system_health_check` | RPC (invoke) | nenhum | `SystemHealthDto` | `[x]` exposto (atualizado) |
+
+### Proximos passos (visao)
+- Passo 09/50 — (futuro) Motor de Busca Global (Command Palette / Ctrl+K)
+- … (ate o Passo 50)
+
+---
+
+## Passo 09/50 — Motor de Busca Global (Command Palette / Ctrl+K) [x]
+
+### Objetivo
+Implementar o Motor de Busca Global conectado ao índice SQLite FTS5, permitindo que o narrador encontre qualquer entidade ou execute ações rápidas do sistema em sub-milissegundos durante uma sessão ao vivo, com deep-linking entre módulos e interface estilo Spotlight/Raycast.
+
+### Entregas
+- [x] `src-tauri/migrations/0003_expand_fts5_coverage.sql` — Expande FTS5 para cobertura total (SHEET, NPC, LOCATION, QUEST, NARRATION, SPREADSHEET, MAP), tokenizer `unicode61 remove_diacritics 2`, coluna `campaign_id` para isolamento, triggers automáticos para todas as entidades, backfill de dados existentes
+- [x] `src-tauri/src/infrastructure/search/dto.rs` — DTOs `SearchResultDto`, `GlobalSearchCommand`, `GlobalSearchResponse`
+- [x] `src-tauri/src/infrastructure/search/service.rs` — `GlobalSearchService` com sanitização de query FTS5, busca por prefixo (instant search), ranqueamento BM25, snippets com `<mark>`, isolamento por `campaign_id`, testes de sanitização
+- [x] `src-tauri/src/infrastructure/search/mod.rs` — Módulo de busca com exports públicos
+- [x] `src-tauri/src/infrastructure/mod.rs` — Registro do módulo `search`
+- [x] `src-tauri/src/presentation/commands.rs` — Comando IPC `global_search(campaign_id, query, entity_filters, limit)`
+- [x] `src-tauri/src/main.rs` — Registro do comando `global_search` no `invoke_handler`
+- [x] `src/core/search/types.ts` — Tipos `SearchResultDto`, `GlobalSearchCommand`, `GlobalSearchResponse`, `FocusTarget`, `SearchFilter`, constantes `SEARCH_FILTER_CONTENT_TYPES_VALUE`, `SEARCH_ICONS_VALUE`
+- [x] `src/core/search/ipc.ts` — Cliente IPC `globalSearch` para comando `global_search`
+- [x] `src/core/search/index.ts` — Barrel exports do módulo de busca
+- [x] `src/shared/components/layout/layoutStore.ts` — Estendido com `commandPaletteOpen`, `focusTarget`, `FocusTarget`, `openCommandPalette`, `closeCommandPalette`, `setFocusTarget`, `navigateToEntity`
+- [x] `src/shared/components/search/CommandPalette.tsx` — Modal estilo Spotlight/Raycast com: modo ações rápidas (input vazio ou `>`), busca semântica em tempo real (debounce 120ms), filtros rápidos por pílulas, painel split-view de preview, navegação completa por teclado (↑/↓/Enter/Shift+Enter/Esc)
+- [x] `src/shared/components/search/index.ts` — Barrel exports do componente
+- [x] `src/shared/components/layout/WorkspaceTabs.tsx` — Atalho `Ctrl+K` e botão "Comando" na titlebar conectados ao CommandPalette
+- [x] `src/shared/components/layout/AppShell.tsx` — Integração do CommandPalette, efeito de deep-linking via `focusTarget`
+- [x] Testes Rust: busca sem acentos (`"dragao"` encontra `"Dragão Vermelho"`), sanitização de query FTS5, isolamento por `campaign_id`, novas entidades (narration, spreadsheet, map)
+- [x] `cargo clippy -- -D warnings`: 0 alertas
+- [x] `cargo test`: 23 testes passando
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de produção concluído sem avisos
+- [x] `npx vitest run`: 1 teste passando
+
+### Contratos de API / IPC expostos (atualizados)
+| Comando | Direcao | Payload de entrada | Payload de saida | Status |
+|---------|---------|--------------------|------------------|--------|
+| `global_search` | RPC (invoke) | `{ campaign_id, query, entity_filters?, limit? }` | `GlobalSearchResponse { results, total }` | `[x]` exposto |
+
+### Proximos passos (visao)
+- Passo 10/50 — (futuro) Refinamentos de busca e navegação profunda
+- … (ate o Passo 50)

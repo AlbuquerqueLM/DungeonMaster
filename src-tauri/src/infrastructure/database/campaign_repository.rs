@@ -1,6 +1,9 @@
-use crate::domain::campaign::repository::CampaignRepository;
 use crate::domain::campaign::{
     Campaign, CampaignSummary, CreateCampaignInput, UpdateCampaignInput,
+};
+use crate::domain::campaign::repository::{
+    ActiveBattleDto, CampaignRepository, MapSummaryDto, QuestSummary,
+    RecentActivityDto,
 };
 use crate::error::AppError;
 use crate::infrastructure::database::DatabasePool;
@@ -131,7 +134,7 @@ impl CampaignRepository for SqliteCampaignRepository {
         .bind(input.narrator)
         .bind(input.cover_image_path)
         .bind(input.settings_json)
-        .bind(&now)
+        .bind(now)
         .bind(id)
         .execute(&self.pool.inner)
         .await?;
@@ -154,11 +157,203 @@ impl CampaignRepository for SqliteCampaignRepository {
     async fn touch_access(&self, id: &str) -> Result<(), AppError> {
         let now = chrono::Utc::now().to_rfc3339();
         sqlx::query("UPDATE campaigns SET updated_at = ?1 WHERE id = ?2")
-            .bind(&now)
+            .bind(now)
             .bind(id)
             .execute(&self.pool.inner)
             .await?;
 
         Ok(())
+    }
+
+    async fn update_settings_json(&self, id: &str, settings_json: &str) -> Result<(), AppError> {
+        sqlx::query("UPDATE campaigns SET settings_json = ?1, updated_at = ?2 WHERE id = ?3")
+            .bind(settings_json)
+            .bind(chrono::Utc::now().to_rfc3339())
+            .bind(id)
+            .execute(&self.pool.inner)
+            .await?;
+
+        Ok(())
+    }
+
+    async fn count_sheets(&self, campaign_id: &str) -> Result<i64, AppError> {
+        let row: (Option<i64>,) = sqlx::query_as(
+            "SELECT COUNT(*) FROM character_sheets WHERE campaign_id = ?1",
+        )
+        .bind(campaign_id)
+        .fetch_one(&self.pool.inner)
+        .await?;
+        Ok(row.0.unwrap_or(0))
+    }
+
+    async fn count_npcs(&self, campaign_id: &str) -> Result<i64, AppError> {
+        let row: (Option<i64>,) = sqlx::query_as(
+            "SELECT COUNT(*) FROM character_sheets WHERE campaign_id = ?1 AND is_npc = 1",
+        )
+        .bind(campaign_id)
+        .fetch_one(&self.pool.inner)
+        .await?;
+        Ok(row.0.unwrap_or(0))
+    }
+
+    async fn count_locations(&self, campaign_id: &str) -> Result<i64, AppError> {
+        let row: (Option<i64>,) = sqlx::query_as(
+            "SELECT COUNT(*) FROM locations WHERE campaign_id = ?1",
+        )
+        .bind(campaign_id)
+        .fetch_one(&self.pool.inner)
+        .await?;
+        Ok(row.0.unwrap_or(0))
+    }
+
+    async fn count_quests_active(&self, campaign_id: &str) -> Result<i64, AppError> {
+        let row: (Option<i64>,) = sqlx::query_as(
+            "SELECT COUNT(*) FROM quests WHERE campaign_id = ?1 AND status = 'ACTIVE'",
+        )
+        .bind(campaign_id)
+        .fetch_one(&self.pool.inner)
+        .await?;
+        Ok(row.0.unwrap_or(0))
+    }
+
+    async fn count_quests_completed(&self, campaign_id: &str) -> Result<i64, AppError> {
+        let row: (Option<i64>,) = sqlx::query_as(
+            "SELECT COUNT(*) FROM quests WHERE campaign_id = ?1 AND status = 'COMPLETED'",
+        )
+        .bind(campaign_id)
+        .fetch_one(&self.pool.inner)
+        .await?;
+        Ok(row.0.unwrap_or(0))
+    }
+
+    async fn count_maps(&self, campaign_id: &str) -> Result<i64, AppError> {
+        let row: (Option<i64>,) = sqlx::query_as(
+            "SELECT COUNT(*) FROM maps WHERE campaign_id = ?1",
+        )
+        .bind(campaign_id)
+        .fetch_one(&self.pool.inner)
+        .await?;
+        Ok(row.0.unwrap_or(0))
+    }
+
+    async fn count_grids(&self, campaign_id: &str) -> Result<i64, AppError> {
+        let row: (Option<i64>,) = sqlx::query_as(
+            "SELECT COUNT(*) FROM maps WHERE campaign_id = ?1 AND map_type = 'TACTICAL_GRID'",
+        )
+        .bind(campaign_id)
+        .fetch_one(&self.pool.inner)
+        .await?;
+        Ok(row.0.unwrap_or(0))
+    }
+
+    async fn count_battles(&self, campaign_id: &str) -> Result<i64, AppError> {
+        let row: (Option<i64>,) = sqlx::query_as(
+            "SELECT COUNT(*) FROM battles WHERE campaign_id = ?1",
+        )
+        .bind(campaign_id)
+        .fetch_one(&self.pool.inner)
+        .await?;
+        Ok(row.0.unwrap_or(0))
+    }
+
+    async fn list_active_quests(&self, campaign_id: &str) -> Result<Vec<QuestSummary>, AppError> {
+        let rows = sqlx::query(
+            "SELECT id, title, status, priority FROM quests WHERE campaign_id = ?1 AND status = 'ACTIVE' ORDER BY priority DESC LIMIT 5",
+        )
+        .bind(campaign_id)
+        .fetch_all(&self.pool.inner)
+        .await?;
+
+        Ok(rows
+            .into_iter()
+            .map(|r| QuestSummary {
+                id: r.get("id"),
+                title: r.get("title"),
+                status: r.get("status"),
+                priority: r.get::<Option<i64>, _>("priority").unwrap_or(0) as i32,
+            })
+            .collect())
+    }
+
+    async fn list_recent_activity(&self, campaign_id: &str) -> Result<Vec<RecentActivityDto>, AppError> {
+        let rows = sqlx::query(
+            r#"SELECT id, name, 'character' as entity_type, updated_at FROM character_sheets WHERE campaign_id = ?1
+               UNION ALL
+               SELECT id, name, 'npc', updated_at FROM character_sheets WHERE campaign_id = ?1 AND is_npc = 1
+               UNION ALL
+               SELECT id, name, 'location', updated_at FROM locations WHERE campaign_id = ?1
+               UNION ALL
+               SELECT id, title as name, 'quest', updated_at FROM quests WHERE campaign_id = ?1
+               UNION ALL
+               SELECT id, title as name, 'narration', updated_at FROM narration_canvases WHERE campaign_id = ?1
+               ORDER BY updated_at DESC LIMIT 8"#,
+        )
+        .bind(campaign_id)
+        .bind(campaign_id)
+        .bind(campaign_id)
+        .bind(campaign_id)
+        .bind(campaign_id)
+        .fetch_all(&self.pool.inner)
+        .await?;
+
+        Ok(rows
+            .into_iter()
+            .map(|r| RecentActivityDto {
+                id: r.get("id"),
+                name: r.get("name"),
+                entity_type: r.get("entity_type"),
+                updated_at: r.get("updated_at"),
+            })
+            .collect())
+    }
+
+    async fn get_active_battle(&self, campaign_id: &str) -> Result<Option<ActiveBattleDto>, AppError> {
+        let row = sqlx::query(
+            "SELECT id, name, current_round, (SELECT COUNT(*) FROM combatants WHERE battle_id = b.id) as combatants_count FROM battles WHERE campaign_id = ?1 AND status = 'ACTIVE' LIMIT 1",
+        )
+        .bind(campaign_id)
+        .fetch_optional(&self.pool.inner)
+        .await?;
+
+        Ok(row.map(|r| ActiveBattleDto {
+            id: r.get("id"),
+            name: r.get("name"),
+            current_round: r.get("current_round"),
+            combatants_count: r.get::<Option<i64>, _>("combatants_count").unwrap_or(0) as i32,
+        }))
+    }
+
+    async fn get_current_map(&self, campaign_id: &str) -> Result<Option<MapSummaryDto>, AppError> {
+        // Primeiro tenta obter o mapa vinculado à batalha ativa
+        let row = sqlx::query(
+            "SELECT m.id, m.name, m.map_type, m.image_path FROM maps m JOIN battles b ON m.id = b.grid_map_id WHERE b.campaign_id = ?1 AND b.status = 'ACTIVE' LIMIT 1",
+        )
+        .bind(campaign_id)
+        .fetch_optional(&self.pool.inner)
+        .await?;
+
+        if let Some(r) = row {
+            return Ok(Some(MapSummaryDto {
+                id: r.get("id"),
+                name: r.get("name"),
+                map_type: r.get("map_type"),
+                image_path: r.get("image_path"),
+            }));
+        }
+
+        // Caso contrário, retorna o primeiro mapa da campanha
+        let row = sqlx::query(
+            "SELECT id, name, map_type, image_path FROM maps WHERE campaign_id = ?1 LIMIT 1",
+        )
+        .bind(campaign_id)
+        .fetch_optional(&self.pool.inner)
+        .await?;
+
+        Ok(row.map(|r| MapSummaryDto {
+            id: r.get("id"),
+            name: r.get("name"),
+            map_type: r.get("map_type"),
+            image_path: r.get("image_path"),
+        }))
     }
 }

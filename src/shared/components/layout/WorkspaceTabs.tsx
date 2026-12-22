@@ -8,6 +8,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { RpgIcon } from '@shared/components/icons';
 import { Badge, EmptyState, Button } from '@shared/components/ui';
+import { useLayoutStore } from './layoutStore';
 import { findTabById, TOTAL_TABS } from '@core/navigation';
 import { withModuleErrorBoundary } from './ModuleErrorBoundary';
 import type { NavTabId } from '@core/navigation';
@@ -344,6 +345,7 @@ export function WorkspaceTabs({
 }: WorkspaceTabsProps) {
   const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
   const [hoveredOverTab, setHoveredOverTab] = useState<string | null>(null);
+  const openCommandPalette = useLayoutStore((state) => state.openCommandPalette);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
@@ -369,10 +371,10 @@ export function WorkspaceTabs({
       }
       if (e.ctrlKey && e.key === 'k') {
         e.preventDefault();
-        // TODO: abrir Command Palette
+        openCommandPalette();
       }
     },
-    [activeTabId, openTabIds, onTabClose, onTabSelect]
+    [activeTabId, openTabIds, onTabClose, onTabSelect, openCommandPalette]
   );
 
   useEffect(() => {
@@ -401,13 +403,7 @@ export function WorkspaceTabs({
 
   const quickActions = (
     <div className="flex items-center gap-2">
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => {
-          // TODO: abrir Command Palette
-        }}
-      >
+      <Button variant="outline" size="sm" onClick={openCommandPalette}>
         <RpgIcon name="lucide:search" size="xs" />
         <span className="hidden sm:inline">Comando</span>
       </Button>

@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 mod application;
 mod app_state;
 mod domain;
@@ -12,6 +14,7 @@ use infrastructure::telemetry::init_telemetry;
 use presentation::campaign_commands;
 use presentation::commands;
 use presentation::media_protocol;
+use presentation::narration_commands;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // --- Inicialização da telemetria (logs estruturados rotativos + panic hook) ---
@@ -70,13 +73,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             commands::open_data_folder,
             commands::get_supported_rule_systems,
             commands::get_system_metadata,
-            // Comandos de campanha (Passo 07/50)
             campaign_commands::create_campaign,
             campaign_commands::list_campaigns,
             campaign_commands::get_campaign_by_id,
             campaign_commands::update_campaign,
             campaign_commands::delete_campaign,
             campaign_commands::touch_campaign_access,
+            campaign_commands::get_campaign_dashboard,
+            campaign_commands::save_campaign_scratchpad,
+            campaign_commands::save_session_checklist,
+            commands::global_search,
+            narration_commands::list_narration_canvases,
+            narration_commands::create_narration_canvas,
+            narration_commands::get_narration_canvas,
+            narration_commands::save_narration_canvas_state,
+            narration_commands::rename_narration_canvas,
+            narration_commands::delete_narration_canvas,
         ])
         .setup(move |_app| {
             // Registra e loga os módulos de domínio carregados (DDD).

@@ -3,6 +3,7 @@ pub mod combat;
 pub mod cartography;
 pub mod live_session;
 pub mod rule_system;
+pub mod narration;
 
 pub mod health;
 
@@ -23,5 +24,6 @@ pub fn domain_modules() -> Vec<&'static str> {
         cartography::CartographyModule.name(),
         live_session::LiveSessionModule.name(),
         rule_system::RuleSystemModule.name(),
+        narration::NarrationModule.name(),
     ]
 }

@@ -1,4 +1,4 @@
-# DungeonMaster â€” ARCHITECTURE.md
+ï»¿# DungeonMaster â€” ARCHITECTURE.md
 
 Documento vivo de governanÃ§a tÃ©cnica. Deve ser consultado e atualizado ao final de **cada** uma das 50 etapas.
 
@@ -227,68 +227,68 @@ O pipeline de logging (`src-tauri/src/infrastructure/telemetry/logger.rs`) utili
 - Estrutura pronta para engine de scripting **Python / Lua** de regras customizadas.
 
 ## 15. Design System â€” Tokens SemÃ¢nticos e Dark Mode (Passo 04/50)
-## 15. Design System — Tokens Semânticos e Dark Mode (Passo 04/50)
+## 15. Design System ï¿½ Tokens Semï¿½nticos e Dark Mode (Passo 04/50)
 
-O Design System do DungeonMaster é construído sobre CSS Custom Properties (\src/shared/theme/tokens.css\) integrado ao TailwindCSS, projetado especificamente para ambientes de mesa de RPG com iluminação reduzida (Dark Mode exclusivo de alto contraste e estética *Dark Fantasy / Arcane UI*).
+O Design System do DungeonMaster ï¿½ construï¿½do sobre CSS Custom Properties (\src/shared/theme/tokens.css\) integrado ao TailwindCSS, projetado especificamente para ambientes de mesa de RPG com iluminaï¿½ï¿½o reduzida (Dark Mode exclusivo de alto contraste e estï¿½tica *Dark Fantasy / Arcane UI*).
 
-### 15.1 Hierarquia de Superfícies (Elevation Layers)
+### 15.1 Hierarquia de Superfï¿½cies (Elevation Layers)
 
 | Token | Valor | Uso |
 |-------|-------|-----|
-| \--dm-bg-void\ | \#090A0F\ | Fundo profundo de canvas e áreas externas |
-| \--dm-bg-obsidian\ | \#11131A\ | Background principal da aplicação e painéis base |
+| \--dm-bg-void\ | \#090A0F\ | Fundo profundo de canvas e ï¿½reas externas |
+| \--dm-bg-obsidian\ | \#11131A\ | Background principal da aplicaï¿½ï¿½o e painï¿½is base |
 | \--dm-bg-slate\ | \#181B24\ | Cards, containers elevados e sidebars |
 | \--dm-bg-elevated\ | \#212634\ | Modais, dropdowns, popovers e estados de hover |
-| \--dm-bg-interactive\ | \#2B3142\ | Elementos ativos e seleções |
+| \--dm-bg-interactive\ | \#2B3142\ | Elementos ativos e seleï¿½ï¿½es |
 
-### 15.2 Paleta Semântica & Acentos Temáticos
+### 15.2 Paleta Semï¿½ntica & Acentos Temï¿½ticos
 
 | Token | Valor | Uso |
 |-------|-------|-----|
-| \--dm-accent-gold\ | \#D4AF37\ | Ação primária, destaques arcanos, bordas de foco |
-| \--dm-accent-crimson\ | \#DC2626\ | Combate, dano, alertas críticos, PV baixo |
-| \--dm-accent-emerald\ | \#10B981\ | Cura, sucesso, conexões ativas no Modo Live |
-| \--dm-accent-arcane\ | \#6366F1\ | Magia, condições especiais, links de narração |
+| \--dm-accent-gold\ | \#D4AF37\ | Aï¿½ï¿½o primï¿½ria, destaques arcanos, bordas de foco |
+| \--dm-accent-crimson\ | \#DC2626\ | Combate, dano, alertas crï¿½ticos, PV baixo |
+| \--dm-accent-emerald\ | \#10B981\ | Cura, sucesso, conexï¿½es ativas no Modo Live |
+| \--dm-accent-arcane\ | \#6366F1\ | Magia, condiï¿½ï¿½es especiais, links de narraï¿½ï¿½o |
 
 ### 15.3 Tipografia
 
 | Token | Fonte | Uso |
 |-------|-------|-----|
-| \--dm-font-display\ | Cinzel | Títulos temáticos com tracking refinado |
+| \--dm-font-display\ | Cinzel | Tï¿½tulos temï¿½ticos com tracking refinado |
 | \--dm-font-ui\ | Inter / Plus Jakarta Sans | Interface funcional |
-| \--dm-font-mono\ | JetBrains Mono | Dados numéricos, tabelas, planilhas (com \	abular-nums\) |
+| \--dm-font-mono\ | JetBrains Mono | Dados numï¿½ricos, tabelas, planilhas (com \	abular-nums\) |
 
 ### 15.4 Scrollbars Nativas
 
-Scrollbars finas e escuras (\::-webkit-scrollbar\) com track em \--dm-bg-obsidian\ e thumb em \--dm-bg-slate\, integradas à estética Dark Mode.
+Scrollbars finas e escuras (\::-webkit-scrollbar\) com track em \--dm-bg-obsidian\ e thumb em \--dm-bg-slate\, integradas ï¿½ estï¿½tica Dark Mode.
 
 ## 16. Motor de Iconografia RPG (Passo 04/50)
 
-O motor de iconografia está em \src/shared/components/icons/\ e é baseado em:
+O motor de iconografia estï¿½ em \src/shared/components/icons/\ e ï¿½ baseado em:
 
-- **\@iconify/react\** com pacotes offline: \@iconify-json/game-icons\, \@iconify-json/tabler\, \@iconify-json/lucide\ — mais de 4.500 ícones funcionam 100% offline, sem CDN.
-- **SVGs customizados locais** de RPG-Awesome (dragon, sword, shield, skull, potion, spell, map, crossed-swords, heart, dice-d20, users, target, alert-triangle, check, close) para funcionamento completo sem conexão de rede.
+- **\@iconify/react\** com pacotes offline: \@iconify-json/game-icons\, \@iconify-json/tabler\, \@iconify-json/lucide\ ï¿½ mais de 4.500 ï¿½cones funcionam 100% offline, sem CDN.
+- **SVGs customizados locais** de RPG-Awesome (dragon, sword, shield, skull, potion, spell, map, crossed-swords, heart, dice-d20, users, target, alert-triangle, check, close) para funcionamento completo sem conexï¿½o de rede.
 
 ### 16.1 Componente \RpgIcon\
 
 Propriedades:
 - \
 ame\: suporte direto a prefixos (\game-icons:broadsword\, \a:dragon\, \	abler:map-pin\, \lucide:swords\).
-- \ariant\: \'default' \| 'embossed' \| 'glow-gold' \| 'glow-crimson' \| 'glow-arcane' \| 'badge'\ — aplica filtros SVG \drop-shadow\, bordas metálicas ou fundo circular estilizado.
-- \size\: presets (\xs\, \sm\, \md\, \lg\, \xl\) ou valor numérico em pixels.
-- \spin\: animação de rotação para ícones de carregamento.
+- \ariant\: \'default' \| 'embossed' \| 'glow-gold' \| 'glow-crimson' \| 'glow-arcane' \| 'badge'\ ï¿½ aplica filtros SVG \drop-shadow\, bordas metï¿½licas ou fundo circular estilizado.
+- \size\: presets (\xs\, \sm\, \md\, \lg\, \xl\) ou valor numï¿½rico em pixels.
+- \spin\: animaï¿½ï¿½o de rotaï¿½ï¿½o para ï¿½cones de carregamento.
 
 ### 16.2 Componente \IconPickerModal\
 
-Seletor visual de ícones RPG com:
-- Busca instantânea em memória.
-- Filtro por categoria (Armas, Magias, Monstros, Status/Condições, Mapas/Lugares, UI/Controles).
-- Virtualização via CSS grid para renderizar milhares de SVGs sem travar a interface.
-- Usado pelo narrador ao criar missões, condições, marcadores de mapa e nós de narração.
+Seletor visual de ï¿½cones RPG com:
+- Busca instantï¿½nea em memï¿½ria.
+- Filtro por categoria (Armas, Magias, Monstros, Status/Condiï¿½ï¿½es, Mapas/Lugares, UI/Controles).
+- Virtualizaï¿½ï¿½o via CSS grid para renderizar milhares de SVGs sem travar a interface.
+- Usado pelo narrador ao criar missï¿½es, condiï¿½ï¿½es, marcadores de mapa e nï¿½s de narraï¿½ï¿½o.
 
-### 16.3 Atribuição de Licenças (Tela "Sobre / Créditos")
+### 16.3 Atribuiï¿½ï¿½o de Licenï¿½as (Tela "Sobre / Crï¿½ditos")
 
-| Conjunto | Licença | Fonte |
+| Conjunto | Licenï¿½a | Fonte |
 |----------|---------|-------|
 | Game-icons.net | CC BY 3.0 | game-icons.net |
 | RPG-Awesome | BSD-2-Clause | RPGAwesome.com |
@@ -297,38 +297,38 @@ Seletor visual de ícones RPG com:
 
 ## 17. Biblioteca de Primitivos de UI (Passo 04/50)
 
-Os componentes atômicos estão em \src/shared/components/ui/\ e são altamente polidos, acessíveis (suporte a teclado e ARIA) e padronizados:
+Os componentes atï¿½micos estï¿½o em \src/shared/components/ui/\ e sï¿½o altamente polidos, acessï¿½veis (suporte a teclado e ARIA) e padronizados:
 
 | Componente | Variantes/Recursos |
 |------------|-------------------|
-| \Button\ | \primary-gold\, \secondary-slate\, \danger-crimson\, \ghost\, \outline\; tamanhos \sm/md/lg\; estado \loading\ com spinner; ícones esquerdo/direito |
-| \Input\ | Validação visual, prefixo/sufixo, variantes \default/error/success\ |
-| \Textarea\ | Validação visual, linhas configuráveis |
-| \Select\ | Estilo consistente com campos de formulário |
-| \NumberStepper\ | Controles \+/-\ rápidos para PV, XP, deslocamento; \min/max/step\ |
-| \Card\ | Container elevado, cabeçalho opcional (título, subtítulo, ícone RPG, ações), rodapé |
-| \Panel\ | Container lateral/principal com cabeçalho e conteúdo scrollável |
-| \Badge\ | Etiquetas semânticas: \default\, \gold\, \crimson\, \emerald\, \rcane\, \slate\ |
-| \Modal\ | Overlay com backdrop blur, animação de entrada/saída, fechamento via \Esc\ |
-| \Drawer\ | Painel lateral com animação de slide, fechamento via \Esc\ |
+| \Button\ | \primary-gold\, \secondary-slate\, \danger-crimson\, \ghost\, \outline\; tamanhos \sm/md/lg\; estado \loading\ com spinner; ï¿½cones esquerdo/direito |
+| \Input\ | Validaï¿½ï¿½o visual, prefixo/sufixo, variantes \default/error/success\ |
+| \Textarea\ | Validaï¿½ï¿½o visual, linhas configurï¿½veis |
+| \Select\ | Estilo consistente com campos de formulï¿½rio |
+| \NumberStepper\ | Controles \+/-\ rï¿½pidos para PV, XP, deslocamento; \min/max/step\ |
+| \Card\ | Container elevado, cabeï¿½alho opcional (tï¿½tulo, subtï¿½tulo, ï¿½cone RPG, aï¿½ï¿½es), rodapï¿½ |
+| \Panel\ | Container lateral/principal com cabeï¿½alho e conteï¿½do scrollï¿½vel |
+| \Badge\ | Etiquetas semï¿½nticas: \default\, \gold\, \crimson\, \emerald\, \rcane\, \slate\ |
+| \Modal\ | Overlay com backdrop blur, animaï¿½ï¿½o de entrada/saï¿½da, fechamento via \Esc\ |
+| \Drawer\ | Painel lateral com animaï¿½ï¿½o de slide, fechamento via \Esc\ |
 | \Tooltip\ | Tooltip rico com suporte a atalhos de teclado em \<kbd>\ |
-| \EmptyState\ | Componente padrão para abas vazias com ícone RPG, título, descrição e botão de ação |
+| \EmptyState\ | Componente padrï¿½o para abas vazias com ï¿½cone RPG, tï¿½tulo, descriï¿½ï¿½o e botï¿½o de aï¿½ï¿½o |
 
-Todos os componentes seguem as convenções de nomenclatura (PascalCase para componentes, \dm-*\ para CSS variables) e são exportados via barrel em \src/shared/components/ui/index.ts\.
+Todos os componentes seguem as convenï¿½ï¿½es de nomenclatura (PascalCase para componentes, \dm-*\ para CSS variables) e sï¿½o exportados via barrel em \src/shared/components/ui/index.ts\.
 
-## 18. Showcase de Validação Visual
+## 18. Showcase de Validaï¿½ï¿½o Visual
 
-Acesse a partir da tela inicial (botão "Design System") em \src/modules/home/showcase.tsx\. Exibe:
+Acesse a partir da tela inicial (botï¿½o "Design System") em \src/modules/home/showcase.tsx\. Exibe:
 - Paleta completa de cores Dark Mode com amostras visuais.
 - Todos os primitivos de UI em funcionamento.
-- Demonstração interativa do \IconPickerModal\ carregando ícones offline de \game-icons\ e \lucide\.
-- Demonstração de \Modal\ e \Drawer\ com fechamento via \Esc\.
+- Demonstraï¿½ï¿½o interativa do \IconPickerModal\ carregando ï¿½cones offline de \game-icons\ e \lucide\.
+- Demonstraï¿½ï¿½o de \Modal\ e \Drawer\ com fechamento via \Esc\.
 
-## 19. AppShell — Casca Principal da Aplicacao (Passo 05/50)
+## 19. AppShell ï¿½ Casca Principal da Aplicacao (Passo 05/50)
 
 O AppShell (src/shared/components/layout/AppShell.tsx) e a casca principal que integra a Sidebar e o WorkspaceTabs, gerenciando o estado das abas abertas (abrir, fechar, fixar, reordenar) e sincronizando com a campanha ativa e dados de combate/live.
 
-## 20. Sidebar Movel/Retraível/Redimensionavel (Passo 05/50)
+## 20. Sidebar Movel/Retraï¿½vel/Redimensionavel (Passo 05/50)
 
 A Sidebar (src/shared/components/layout/Sidebar.tsx) e a barra lateral de navegacao com foco em ergonomia e ganho de area util de tela:
 
@@ -338,7 +338,7 @@ A Sidebar (src/shared/components/layout/Sidebar.tsx) e a barra lateral de navega
 |------|---------|-----------|
 | Expandido | 240-340px | Exibe seletor de campanha, grupos colapsaveis e abas com icones e badges |
 | Compacto / Icon-Rail | 56px | Apenas icones dos grupos/abas com Tooltip instantaneo ao passar o mouse |
-| Gaveta Movel / Floating Drawer | Variavel | Overlay deslizante por cima do conteúdo (Modo Imersao) |
+| Gaveta Movel / Floating Drawer | Variavel | Overlay deslizante por cima do conteï¿½do (Modo Imersao) |
 
 ### 20.2 Funcionalidades
 
@@ -357,7 +357,7 @@ O WorkspaceTabs (src/shared/components/layout/WorkspaceTabs.tsx) implementa expe
 - Evita duplicatas da mesma rota
 - Reordenamento via drag-and-drop
 - Fechamento individual (Ctrl+W)
-- Fixacao (Pin) de abas críticas (ex: Batalha Atual)
+- Fixacao (Pin) de abas crï¿½ticas (ex: Batalha Atual)
 - Alternancia rapida (Ctrl+Tab / Ctrl+Shift+Tab)
 - Command Palette (Ctrl+K - reserva)
 
@@ -369,7 +369,7 @@ Para abas pesadas (Narracoes, Planilhas, Mapa Mundi, Batalha Atual), utiliza ocu
 
 Barra superior compacta exibindo:
 - Nome da Campanha Ativa
-- Badge do Sistema de RPG (ADD_2E, Caçadores Caçados, Avatar Legends)
+- Badge do Sistema de RPG (ADD_2E, Caï¿½adores Caï¿½ados, Avatar Legends)
 - Status da Live
 - Acesso rapido ao Command Palette
 - Contadores de abas abertas
@@ -431,29 +431,29 @@ O motor polimorfico de sistemas de RPG segue o padrao Strategy + Registry, permi
 ### 23.1 Arquitetura
 
 O backend Rust define a trait RuleSystemStrategy em src-tauri/src/domain/rule_system/strategy.rs, implementada por tres estrategias concretas:
-- Add2eStrategy — Advanced Dungeons & Dragons 2E
-- HuntersHuntedStrategy — Caçadores Caçados (Vampiro: A Máscara V1–V3)
-- AvatarLegendsStrategy — Avatar Legends: The Roleplaying Game
+- Add2eStrategy ï¿½ Advanced Dungeons & Dragons 2E
+- HuntersHuntedStrategy ï¿½ Caï¿½adores Caï¿½ados (Vampiro: A Mï¿½scara V1ï¿½V3)
+- AvatarLegendsStrategy ï¿½ Avatar Legends: The Roleplaying Game
 
 O RuleSystemRegistry (src-tauri/src/domain/rule_system/registry.rs) e um singleton que gerencia todas as estrategias e permite consulta por SystemType.
 
 ### 23.2 Sistemas Suportados
 
-| Sistema | Identificador | Recurso de Vida | Movimento | Visão | Iniciativa |
+| Sistema | Identificador | Recurso de Vida | Movimento | Visï¿½o | Iniciativa |
 |---------|--------------|-----------------|-----------|-------|------------|
-| AD&D 2E | ADD_2E | NumericPool (PV, CA, THAC0) | Pés, base 12 | Normal, Infravision, Ultravision | 1d10 + Speed Factor (crescente) |
-| Caçadores Caçados | HUNTERS_HUNTED | WoundTrack (7 níveis, / X *) | Metros, base 7 | Normal, Sentidos Aguçados, Percepção Aura | 1d10 + Dex + Raciocínio (decrescente) |
-| Avatar Legends | AVATAR_LEGENDS | FatigueAndConditions (Fadiga, 5 condições, Balance Track) | Metros, base 3 | Normal | Fases de Troca de Golpes |
+| AD&D 2E | ADD_2E | NumericPool (PV, CA, THAC0) | Pï¿½s, base 12 | Normal, Infravision, Ultravision | 1d10 + Speed Factor (crescente) |
+| Caï¿½adores Caï¿½ados | HUNTERS_HUNTED | WoundTrack (7 nï¿½veis, / X *) | Metros, base 7 | Normal, Sentidos Aguï¿½ados, Percepï¿½ï¿½o Aura | 1d10 + Dex + Raciocï¿½nio (decrescente) |
+| Avatar Legends | AVATAR_LEGENDS | FatigueAndConditions (Fadiga, 5 condiï¿½ï¿½es, Balance Track) | Metros, base 3 | Normal | Fases de Troca de Golpes |
 
-### 23.3 Capacidades de Cada Estratégia
+### 23.3 Capacidades de Cada Estratï¿½gia
 
 Cada estrategia expoe:
-- get_default_sheet_template() — Template JSON inicial de ficha
-- get_health_resource_model() — Modelo de recurso de vitalidade
-- get_movement_config() — Configuracao de deslocamento
-- get_vision_rules() — Regras de visao para Fog of War
-- calculate_initiative_order() — Ordenacao de iniciativa
-- alidate_sheet_payload() — Validacao de integridade do JSON
+- get_default_sheet_template() ï¿½ Template JSON inicial de ficha
+- get_health_resource_model() ï¿½ Modelo de recurso de vitalidade
+- get_movement_config() ï¿½ Configuracao de deslocamento
+- get_vision_rules() ï¿½ Regras de visao para Fog of War
+- calculate_initiative_order() ï¿½ Ordenacao de iniciativa
+- alidate_sheet_payload() ï¿½ Validacao de integridade do JSON
 
 ### 23.4 Frontend (TypeScript)
 
@@ -474,71 +474,174 @@ O frontend espelha o backend em src/core/ruleSystems/:
 
 - Estrutura pronta para acoplar **WASM (Rust)** para calculos pesados no frontend (Fog of War raycasting, pathfinding).
 - Estrutura pronta para engine de scripting **Python / Lua** de regras customizadas.
- 
- # #   1 5 .   P e r s i s t Ã ª n c i a ,   A r m a z e n a m e n t o   d e   M Ã ­ d i a   e   Z e r o - D a t a - L o s s   ( P a s s o   0 7 / 5 0 )  
-  
- O   ` S t o r a g e M a n a g e r `   ( ` s r c - t a u r i / s r c / i n f r a s t r u c t u r e / s t o r a g e / m a n a g e r . r s ` )   r e s o l v e   o   d i r e t Ã ³ r i o   d e   d a d o s   d o   u s u Ã ¡ r i o   v i a   ` d i r s : : d a t a _ d i r ( ) `   e   c o n s t r Ã ³ i   a   r a i z   ` < a p p _ d a t a > / D u n g e o n M a s t e r / D a t a ` .   T o d a   a   p e r s i s t Ã ª n c i a   r e s i d e   n e s s a   Ã ¡ r v o r e ,   n u n c a   n a   p a s t a   d e   i n s t a l a Ã § Ã £ o   d o   ` . e x e ` .  
-  
- A   Ã ¡ r v o r e   Ã ©   c r i a d a   i d e m p o t e n t e m e n t e   n o   b o o t   ( ` e n s u r e _ d i r s ` ) :  
-  
- |   S u b p a s t a   |   C o n t e Ã º d o   |  
- | - - - - - - - - - - | - - - - - - - - - - |  
- |   ` / d b / `   |   ` d u n g e o n m a s t e r . s q l i t e `   ( +   ` - w a l ` ,   ` - s h m ` )   |  
- |   ` / m e d i a / c a m p a i g n s / `   |   C a p a s   d e   c a m p a n h a s   |  
- |   ` / m e d i a / p o r t r a i t s / `   |   R e t r a t o s   d e   p e r s o n a g e n s / N P C s   |  
- |   ` / m e d i a / t o k e n s / `   |   T o k e n s   d e   b a t a l h a   ( j o g a d o r e s ,   N P C s ,   m o n s t r o s ,   c e n Ã ¡ r i o s ,   a r m a s ,   e f e i t o s )   |  
- |   ` / m e d i a / m a p s / `   |   M a p a s   M u n d i ,   M a p a s   R e g i o n a i s ,   G r i d s   t Ã ¡ t i c o s   ( a l t a   r e s o l u Ã § Ã £ o )   |  
- |   ` / m e d i a / t h u m b n a i l s / `   |   M i n i a t u r a s   g e r a d a s   p a r a   c a r r e g a m e n t o   i n s t a n t Ã ¢ n e o   |  
- |   ` / b a c k u p s / `   |   S n a p s h o t s   d e   s e g u r a n Ã § a   p r Ã © - a t u a l i z a Ã § Ã £ o   |  
- |   ` / l o g s / `   |   L o g s   r o t a t i v o s   d e   d i a g n Ã ³ s t i c o   |  
-  
- # # #   1 5 . 1   P r o t o c o l o   ` d m - m e d i a : / / `  
-  
- R e g i s t r a d o   e m   ` t a u r i : : B u i l d e r `   v i a   ` r e g i s t e r _ u r i _ s c h e m e _ p r o t o c o l ( " d m - m e d i a " ,   . . . ) ` .   O   h a n d l e r :  
- -   R e s o l v e   U R I s   d o   f o r m a t o   ` d m - m e d i a : / / < c a t e g o r i a > / < a r q u i v o > ` .  
- -   B l o q u e i a   * P a t h   T r a v e r s a l *   ( ` . . ` ,   c a m i n h o s   a b s o l u t o s ,   s e g m e n t o   ` : ` ) .  
- -   C o n f i r m a   q u e   o   c a m i n h o   r e s o l v i d o   p e r m a n e c e   d e n t r o   d a   r a i z   d a   c a t e g o r i a   ( v i a   ` c a n o n i c a l i z e `   +   ` s t a r t s _ w i t h ` ) .  
- -   R e t o r n a   o s   b y t e s   d o   a r q u i v o   c o m   o   ` C o n t e n t - T y p e `   a d e q u a d o .  
-  
- # # #   1 5 . 2   B a n c o   d e   d a d o s   S Q L i t e   ( S Q L x   +   P R A G M A s )  
-  
- -   * * D r i v e r : * *   ` s q l x : : s q l i t e : : S q l i t e P o o l `   c o m   r u n t i m e   ` t o k i o ` .  
- -   * * P o o l : * *   ` m a x _ c o n n e c t i o n s ( 1 0 ) ` ,   ` m i n _ c o n n e c t i o n s ( 2 ) ` ,   ` a c q u i r e _ t i m e o u t ( 5 s ) ` .  
- -   * * P R A G M A s   a p l i c a d o s   a   c a d a   c o n e x Ã £ o : * *  
-     -   ` j o u r n a l _ m o d e   =   W A L `   ( l e i t u r a s   s i m u l t Ã ¢ n e a s   s e m   b l o q u e i o   e m   e s c r i t a s   i n t e n s a s )  
-     -   ` s y n c h r o n o u s   =   N O R M A L `   ( v e l o c i d a d e   d e   I / O   c o m   s e g u r a n Ã § a   c o n t r a   f a l h a s   d e   a p p )  
-     -   ` f o r e i g n _ k e y s   =   O N `   ( i n t e g r i d a d e   r e f e r e n c i a l   e m   c a s c a t a )  
-     -   ` t e m p _ s t o r e   =   M E M O R Y ` ,   ` c a c h e _ s i z e   =   - 6 4 0 0 0 `   ( 6 4   M B   d e   c a c h e   d e   R A M )  
-     -   ` b u s y _ t i m e o u t   =   5 0 0 0 `   ( e v i t a   ` S Q L I T E _ B U S Y `   s o b   r a j a d a s )  
-  
- # # #   1 5 . 3   S c h e m a   e   M i g r a t i o n s  
-  
- E x e c u Ã § Ã £ o   a u t o m Ã ¡ t i c a   v i a   ` s q l x : : m i g r a t e ! ( " . / m i g r a t i o n s " ) `   n o   b o o t   d o   T a u r i ,   a n t e s   d a   j a n e l a   p r i n c i p a l .  
-  
- -   * * M i g r a t i o n   ` 0 0 0 1 _ i n i t i a l _ s c h e m a . s q l ` : * *   s c h e m a   r e l a c i o n a l   c o m p l e t o .  
- -   * * C h a v e s   p r i m Ã ¡ r i a s : * *   U U I D v 7   ( o r d e n Ã ¡ v e i s   c r o n o l o g i c a m e n t e )   a r m a z e n a d a s   c o m o   ` T E X T ` .  
- -   * * T i m e s t a m p s : * *   I S O - 8 6 0 1   e m   ` T E X T ` .  
- -   * * C o l u n a s   J S O N : * *   d a d o s   p o l i m Ã ³ r f i c o s   d o s   s i s t e m a s   d e   R P G   ( ` s e t t i n g s _ j s o n ` ,   ` s y s t e m _ d a t a _ j s o n ` ,   ` x p _ l o g _ j s o n ` ,   ` f o g _ o f _ w a r _ j s o n ` ,   ` m a r k e r s _ j s o n ` ,   ` o b j e c t i v e s _ j s o n ` ,   ` r e w a r d s _ j s o n ` ,   ` c o m b a t a n t s _ j s o n ` ,   e t c . ) .  
- -   * * C H E C K   c o n s t r a i n t s   e s t r i t a s : * *  
-     -   ` c a m p a i g n s . s y s t e m _ t y p e ` :   ` ' A D D _ 2 E ' ` ,   ` ' H U N T E R S _ H U N T E D ' ` ,   ` ' A V A T A R _ L E G E N D S ' `  
-     -   ` m a p s . m a p _ t y p e ` :   ` ' W O R L D ' ` ,   ` ' R E G I O N A L ' ` ,   ` ' T A C T I C A L _ G R I D ' `  
-     -   ` q u e s t s . s t a t u s ` :   ` ' B A C K L O G ' ` ,   ` ' A C T I V E ' ` ,   ` ' I N _ P R O G R E S S ' ` ,   ` ' C O M P L E T E D ' ` ,   ` ' F A I L E D ' ` ,   ` ' A R C H I V E D ' `  
-     -   ` a s s e t s _ l i b r a r y . c a t e g o r y ` :   ` ' T O K E N ' ` ,   ` ' S C E N E R Y ' ` ,   ` ' W E A P O N ' ` ,   ` ' E F F E C T ' `  
-     -   ` b a t t l e s . s t a t u s ` :   ` ' P R E P A R E D ' ` ,   ` ' A C T I V E ' ` ,   ` ' F I N I S H E D ' `  
- -   * * T a b e l a s : * *   ` c a m p a i g n s ` ,   ` c h a r a c t e r _ s h e e t s ` ,   ` n p c s _ m e t a d a t a ` ,   ` l o c a t i o n s ` ,   ` m a p s ` ,   ` q u e s t s ` ,   ` n a r r a t i o n _ c a n v a s e s ` ,   ` s p r e a d s h e e t s ` ,   ` a s s e t s _ l i b r a r y ` ,   ` b a t t l e s ` ,   ` s c h e m a _ v e r s i o n ` .  
- -   * * Ã  n d i c e s : * *   F K s   f r e q u e n t e s   ( ` c a m p a i g n _ i d ` ,   ` i s _ n p c ` ,   ` m a p _ t y p e ` ,   ` s t a t u s ` ,   ` c a t e g o r y ` ,   e t c . ) .  
- -   * * B u s c a   g l o b a l : * *   t a b e l a   v i r t u a l   ` F T S 5 `   ` g l o b a l _ s e a r c h _ f t s `   i n d e x a n d o   t Ã ­ t u l o s / n o m e s / d e s c r i Ã § Ã µ e s / n o t a s   d e   c a m p a n h a s ,   p e r s o n a g e n s ,   N P C s ,   l u g a r e s   e   m i s s Ã µ e s ,   m a n t i d a   p o r   t r i g g e r s   a u t o m Ã ¡ t i c o s   ( ` A F T E R   I N S E R T / U P D A T E / D E L E T E ` )   p a r a   b u s c a   e m   s u b - m i l i s s e g u n d o s .  
-  
- # # #   1 5 . 4   E s t a d o   g l o b a l   ( ` A p p S t a t e ` )  
-  
- I n j e t a d o   v i a   ` t a u r i : : M a n a g e r : : m a n a g e ` ,   c o n t e n d o   ` S q l i t e P o o l `   ( b a n c o )   e   ` S t o r a g e M a n a g e r `   ( s i s t e m a   d e   a r q u i v o s   i s o l a d o ) .   D i s p o n Ã ­ v e l   a   t o d o s   o s   c o m a n d o s   I P C   e   c a s o s   d e   u s o .  
-  
- # # #   1 5 . 5   T e l e m e t r i a   ( ` s y s t e m _ h e a l t h _ c h e c k `   a t u a l i z a d o )  
-  
- O   c o m a n d o   I P C   r e t o r n a   a g o r a ,   a l Ã © m   d o s   d a d o s   d e   r u n t i m e / S O :  
- -   ` a p p _ d a t a _ p a t h ` :   c a m i n h o   e x a t o   d o   d i r e t Ã ³ r i o   A p p D a t a   i s o l a d o  
- -   ` d b _ p a t h ` :   c a m i n h o   d o   b a n c o   S Q L i t e  
- -   ` s q l i t e _ w a l _ m o d e ` :   b o o l e a n o   c o n f i r m a n d o   m o d o   W A L   a t i v o  
- -   ` l a s t _ m i g r a t i o n _ v e r s i o n ` :   v e r s Ã £ o   d a   Ã º l t i m a   m i g r a t i o n   a p l i c a d a  
- -   ` d b _ s i z e _ b y t e s ` :   t a m a n h o   a t u a l   d o   a r q u i v o   d o   b a n c o   e m   b y t e s  
- 
+
+## 15. Persistï¿½ï¿½ncia, Armazenamento de Mï¿½ï¿½dia e Zero-Data-Loss (Passo 07/50)
+
+O `StorageManager` (`src-tauri/src/infrastructure/storage/manager.rs`) resolve o diretï¿½ï¿½rio de dados do usuï¿½ï¿½rio via `dirs::data_dir()` e constrï¿½ï¿½i a raiz `<app_data>/DungeonMaster/Data`. Toda a persistï¿½ï¿½ncia reside nessa ï¿½ï¿½rvore, nunca na pasta de instalaï¿½ï¿½ï¿½ï¿½o do `.exe`.
+
+A ï¿½ï¿½rvore ï¿½ï¿½ criada idempotentemente no boot (`ensure_dirs`):
+
+| Subpasta | Conteï¿½ï¿½do |
+|----------|----------|
+| `/db/` | `dungeonmaster.sqlite` (+ `-wal`, `-shm`) |
+| `/media/campaigns/` | Capas de campanhas |
+| `/media/portraits/` | Retratos de personagens/NPCs |
+| `/media/tokens/` | Tokens de batalha (jogadores, NPCs, monstros, cenï¿½ï¿½rios, armas, efeitos) |
+| `/media/maps/` | Mapas Mundi, Mapas Regionais, Grids tï¿½ï¿½ticos (alta resoluï¿½ï¿½ï¿½ï¿½o) |
+| `/media/thumbnails/` | Miniaturas geradas para carregamento instantï¿½ï¿½neo |
+| `/backups/` | Snapshots de seguranï¿½ï¿½a prï¿½ï¿½-atualizaï¿½ï¿½ï¿½ï¿½o |
+| `/logs/` | Logs rotativos de diagnï¿½ï¿½stico |
+
+### 15.1 Protocolo `dm-media://`
+
+Registrado em `tauri::Builder` via `register_uri_scheme_protocol("dm-media", ...)`. O handler:
+- Resolve URIs do formato `dm-media://<categoria>/<arquivo>`.
+- Bloqueia *Path Traversal* (`..`, caminhos absolutos, segmento `:`).
+- Confirma que o caminho resolvido permanece dentro da raiz da categoria (via `canonicalize` + `starts_with`).
+- Retorna os bytes do arquivo com o `Content-Type` adequado.
+
+### 15.2 Banco de dados SQLite (SQLx + PRAGMAs)
+
+- **Driver:** `sqlx::sqlite::SqlitePool` com runtime `tokio`.
+- **Pool:** `max_connections(10)`, `min_connections(2)`, `acquire_timeout(5s)`.
+- **PRAGMAs aplicados a cada conexï¿½ï¿½o:**
+  - `journal_mode = WAL` (leituras simultï¿½ï¿½neas sem bloqueio em escritas intensas)
+  - `synchronous = NORMAL` (velocidade de I/O com seguranï¿½ï¿½a contra falhas de app)
+  - `foreign_keys = ON` (integridade referencial em cascata)
+  - `temp_store = MEMORY`, `cache_size = -64000` (64 MB de cache de RAM)
+  - `busy_timeout = 5000` (evita `SQLITE_BUSY` sob rajadas)
+
+### 15.3 Schema e Migrations
+
+Execuï¿½ï¿½ï¿½ï¿½o automï¿½ï¿½tica via `sqlx::migrate!("./migrations")` no boot do Tauri, antes da janela principal.
+
+- **Migration `0001_initial_schema.sql`:** schema relacional completo.
+- **Chaves primï¿½ï¿½rias:** UUIDv7 (ordenï¿½ï¿½veis cronologicamente) armazenadas como `TEXT`.
+- **Timestamps:** ISO-8601 em `TEXT`.
+- **Colunas JSON:** dados polimï¿½ï¿½rficos dos sistemas de RPG (`settings_json`, `system_data_json`, `xp_log_json`, `fog_of_war_json`, `markers_json`, `objectives_json`, `rewards_json`, `combatants_json`, etc.).
+- **CHECK constraints estritas:**
+  - `campaigns.system_type`: `'ADD_2E'`, `'HUNTERS_HUNTED'`, `'AVATAR_LEGENDS'`
+  - `maps.map_type`: `'WORLD'`, `'REGIONAL'`, `'TACTICAL_GRID'`
+  - `quests.status`: `'BACKLOG'`, `'ACTIVE'`, `'IN_PROGRESS'`, `'COMPLETED'`, `'FAILED'`, `'ARCHIVED'`
+  - `assets_library.category`: `'TOKEN'`, `'SCENERY'`, `'WEAPON'`, `'EFFECT'`
+  - `battles.status`: `'PREPARED'`, `'ACTIVE'`, `'FINISHED'`
+- **Tabelas:** `campaigns`, `character_sheets`, `npcs_metadata`, `locations`, `maps`, `quests`, `narration_canvases`, `spreadsheets`, `assets_library`, `battles`, `schema_version`.
+- **ï¿½ï¿½ndices:** FKs frequentes (`campaign_id`, `is_npc`, `map_type`, `status`, `category`, etc.).
+- **Busca global:** tabela virtual `FTS5` `global_search_fts` indexando tï¿½ï¿½tulos/nomes/descriï¿½ï¿½ï¿½ï¿½es/notas de campanhas, personagens, NPCs, lugares e missï¿½ï¿½es, mantida por triggers automï¿½ï¿½ticos (`AFTER INSERT/UPDATE/DELETE`) para busca em sub-milissegundos.
+
+### 15.4 Estado global (`AppState`)
+
+Injetado via `tauri::Manager::manage`, contendo `SqlitePool` (banco) e `StorageManager` (sistema de arquivos isolado). Disponï¿½ï¿½vel a todos os comandos IPC e casos de uso.
+
+### 15.5 Telemetria (`system_health_check` atualizado)
+
+O comando IPC retorna agora, alï¿½ï¿½m dos dados de runtime/SO:
+- `app_data_path`: caminho exato do diretï¿½ï¿½rio AppData isolado
+- `db_path`: caminho do banco SQLite
+- `sqlite_wal_mode`: booleano confirmando modo WAL ativo
+- `last_migration_version`: versï¿½ï¿½o da ï¿½ï¿½ltima migration aplicada
+- `db_size_bytes`: tamanho atual do arquivo do banco em bytes
+
+## 24. Caso de Uso e Repositorio de Campanha (Passo 07/50)
+
+A camada de campanha implementa CRUD completo com Clean Architecture + DDD:
+
+- **Domain** (src-tauri/src/domain/campaign/): entidades Campaign, CampaignSummary, CampaignDto, trait CampaignRepository com metodos de consulta e contagem (sheets, npcs, locacoes, questoes, mapas, grids, batalhas).
+- **Application** (src-tauri/src/application/campaign/): DTOs de comando/resposta e casos de uso genericos sobre CampaignRepository (CreateCampaignUseCase, ListCampaignsUseCase, GetCampaignUseCase, UpdateCampaignUseCase, DeleteCampaignUseCase, TouchCampaignAccessUseCase).
+- **Presentation** (src-tauri/src/presentation/campaign_commands.rs): comandos IPC create_campaign, list_campaigns, get_campaign_by_id, update_campaign, delete_campaign, 	ouch_campaign_access.
+- **Frontend** (src/core/campaigns/): tipos TypeScript espelhando o backend, Zustand store useCampaignStore com persistÃªncia local, cliente IPC tipado.
+- **Frontend UI** (src/modules/campaign/): CampaignHub (galeria de cartas), CampaignCard, CampaignFormModal (criacao/edicao com upload de imagem e crop).
+
+## 25. Dashboard com Telemetria e Scratchpad Persistente (Passo 08/50)
+
+A tela de dashboard consolida telemetria da campanha e do sistema, com scratchpad persistente e checklist de sessao:
+
+- **Backend** (src-tauri/src/application/dashboard/): DashboardSummaryDto, CampaignDashboardDto, RecentActivityDto, ActiveQuestDto, ActiveBattleDto, CurrentMapDto, SaveScratchpadCommand, SaveSessionChecklistCommand, SaveScratchpadResponse.
+- **Casos de uso**: GetDashboardUseCase consulta o repositorio para montar o resumo consolidado (contagens, atividade recente, batalha ativa, mapa atual); SaveScratchpadUseCase e SaveSessionChecklistUseCase salvam anotacoes.
+- **Comandos IPC**: get_campaign_dashboard, save_campaign_scratchpad, save_session_checklist (alÃ©m do existente system_health_check para telemetria de sistema).
+- **Frontend** (src/core/campaigns/): tipos DashboardSummaryDto, SystemHealthDto, SystemInfoDto; IPC getCampaignDashboard, saveCampaignScratchpad, saveSessionChecklist, getSystemHealth.
+- **Frontend UI** (src/modules/campaign/page.tsx): tela completa com widgets de telemetria (fichas, NPCs, questoes, locais, mapas, batalhas, status do sistema), lista de atividade recente, batalha ativa, mapa atual.
+- **Componentes**: DashboardWidget (metrica reutilizavel), ScratchpadEditor (editor markdown com autosave debounce 2s), SessionChecklist (itens dinamicos com persistencia).
+- Qualidade estatica: cargo clippy -- -D warnings (0 alertas), cargo test (16 passando), 
+px tsc --noEmit (0 erros), 
+px eslint --max-warnings 0 (0 erros), 
+pm run build (sucesso), 
+px vitest run (1 passando).
+## 26. Motor de Busca Global (Command Palette / Ctrl+K) (Passo 09/50)
+
+O motor de busca global conecta o frontend ao ÃƒÂ­ndice SQLite FTS5, permitindo busca instantÃƒÂ¢nea por qualquer entidade da campanha com ranqueamento BM25 e snippets destacados.
+
+### 26.1 Migracao e Indice FTS5 (0003_expand_fts5_coverage.sql)
+
+A migration 0003 expande a tabela virtual global_search_fts para cobertura total de entidades:
+
+| Entidade | content_type | Campos indexados |
+|----------|-------------|------------------|
+| Campanha | campaign | nome, narrador |
+| Ficha (PC) | character | nome, notas secretas do GM |
+| NPC | npc | nome (via character_sheets) |
+| Lugar | location | nome, narracao de chegada, descricao |
+| Misso | quest | titilo, objetivos, descricao |
+| Narracao | narration | titilo, conteudo dos nos do fluxograma |
+| Planilha | spreadsheet | titilo, dados da planilha |
+| Mapa | map | nome |
+
+- Tokenizer: unicode61 remove_diacritics 2 Ã¢â‚¬â€ busca insensivel a acentos em portugues (dragao encontra Dragao Vermelho).
+- Coluna campaign_id: permite filtro direto por campanha, evitando vazamento de dados entre campanhas.
+- Triggers automaticos: AFTER INSERT/UPDATE/DELETE em todas as 8 tabelas fonte mantem o indice sincronizado.
+- Backfill: dados existentes sao populados no indice na aplicacao da migration.
+
+### 26.2 Servico de Busca (GlobalSearchService)
+
+Localizado em src-tauri/src/infrastructure/search/service.rs:
+
+- Sanitizacao de query: remove aspas e caracteres invalidos que poderiam quebrar o parser FTS5.
+- Instant search: aplica prefixo * no ultimo termo digitado (drag* casa com dragao).
+- Ranqueamento: funcao nativa bm25(global_search_fts) do SQLite, ordenando por relevancia.
+- Snippets: snippet(global_search_fts, 1, '<mark>', '</mark>') destaca exatamente onde o termo foi encontrado.
+- Isolamento: filtro estrito por campaign_id em todas as consultas.
+
+### 26.3 Comando IPC global_search
+
+| Campo | Tipo | Descricao |
+|-------|------|-----------|
+| campaign_id | string | ID da campanha ativa (filtro obrigatorio) |
+| query | string | Termo de busca do usuario |
+| entity_filters | string[]? | Filtro por tipos de entidade (ex: ['npc', 'location']) |
+| limit | number? | Limite de resultados (padrao: 50) |
+
+Retorna GlobalSearchResponse com results (lista de SearchResultDto com title, snippet, bm25_score, content_type, entity_id) e total.
+
+### 26.4 Command Palette (CommandPalette.tsx)
+
+Modal estilo Spotlight/Raycast acessivel via Ctrl+K (ou Cmd+K) e botao na Titlebar:
+
+- Modo Acoes Rapidas: input vazio ou comecando com > Ã¢â‚¬â€ navega para qualquer uma das 22 abas, cria nova Ficha/NPC/Missao, alterna sidebar, abre Visao do Espectador, dispara backup manual.
+- Modo Busca Semantica: digitacao com debounce de 120ms consulta o IPC global_search, exibe resultados agrupados por categoria com icones RPG e snippets destacados.
+- Filtros Rapidos: pÃƒÂ­lulas para Tudo, NPCs, Lugares, Fichas, Missoes, Narracoes, Mapas.
+- Preview Split-View: painel direito exibe previsao rÃƒÂ¡pida do item selecionado (setas Ã¢â€ â€˜/Ã¢â€ â€œ para navegar).
+- Teclado: Ã¢â€ â€˜/Ã¢â€ â€œ navegar, Enter abrir, Shift+Enter abrir em preview lateral, Esc fechar.
+
+### 26.5 Deep-Linking entre Modulos (FocusTarget)
+
+O Zustand layoutStore expÃƒÂµe focusTarget e navigateToEntity(target):
+
+interface FocusTarget {
+  tabId: string;              // ID da aba de destino (ex: 'npcs', 'sheets')
+  entityType: EntityType | null; // Tipo da entidade (opcional)
+  entityId: string | null;    // UUID da entidade (opcional)
+  openDrawer?: boolean;       // Abrir drawer/modal de visualizacao
+}
+
+Quando o Command Palette (ou qualquer outro disparador) chama navigateToEntity, o AppShell abre/ativa a aba correspondente e o modulo de destino le focusTarget para rolar ate o item ou abrir seu drawer automaticamente.
+
+### 26.6 Qualidade Estatica
+
+- cargo clippy -- -D warnings: 0 alertas
+- cargo test: 23 testes passando (incluindo busca sem acentos, sanitizacao FTS5, isolamento por campaign_id, novas entidades)
+- npx tsc --noEmit: 0 erros
+- npx eslint --max-warnings 0: 0 erros
+- npx prettier --check: todos os arquivos formatados
+- npm run build: build de producao concluido sem avisos
+- npx vitest run: 1 teste passando
+

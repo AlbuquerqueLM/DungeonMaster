@@ -5,6 +5,11 @@
 export type {
   Campaign,
   CampaignSummary,
+  CampaignDashboardDto,
+  RecentActivityDto,
+  ActiveQuestDto,
+  ActiveBattleDto,
+  CurrentMapDto,
   CreateCampaignInput,
   UpdateCampaignInput,
   CreateCampaignCommand,
@@ -16,6 +21,12 @@ export type {
   GetCampaignResponse,
   CampaignError,
   SystemType,
+  SaveScratchpadCommand,
+  SaveScratchpadResponse,
+  SaveSessionChecklistCommand,
+  SystemHealthDto,
+  SystemInfoDto,
+  DashboardSummaryDto,
 } from './types';
 
 export {
@@ -25,5 +36,9 @@ export {
   updateCampaign,
   deleteCampaign,
   touchCampaignAccess,
+  getCampaignDashboard,
+  saveCampaignScratchpad,
+  saveSessionChecklist,
+  getSystemHealth,
 } from './ipc';
 export { useCampaignStore } from './store';

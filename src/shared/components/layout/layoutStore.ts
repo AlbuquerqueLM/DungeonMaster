@@ -21,6 +21,10 @@ export interface LayoutState {
   pinnedTabIds: Set<string>; // IDs de abas fixadas
   keepAliveTabIds: Set<string>; // IDs de abas com preservação de estado
 
+  // Navegação / Deep-linking (Passo 09/50)
+  commandPaletteOpen: boolean;
+  focusTarget: FocusTarget | null;
+
   // Ações
   setSidebarWidth: (width: number) => void;
   setSidebarMode: (mode: SidebarMode) => void;
@@ -31,6 +35,26 @@ export interface LayoutState {
   pinTab: (tabId: string) => void;
   unpinTab: (tabId: string) => void;
   toggleKeepAlive: (tabId: string) => void;
+  openCommandPalette: () => void;
+  closeCommandPalette: () => void;
+  setFocusTarget: (target: FocusTarget | null) => void;
+  navigateToEntity: (target: FocusTarget) => void;
+}
+
+export interface FocusTarget {
+  tabId: string;
+  entityType:
+    | 'campaign'
+    | 'character'
+    | 'npc'
+    | 'location'
+    | 'quest'
+    | 'narration'
+    | 'spreadsheet'
+    | 'map'
+    | null;
+  entityId: string | null;
+  openDrawer?: boolean;
 }
 
 const DEFAULT_SIDEBAR_WIDTH = 280;
@@ -47,6 +71,8 @@ export const useLayoutStore = create<LayoutState>()(
       isDrawerOpen: false,
       pinnedTabIds: new Set(),
       keepAliveTabIds: new Set(),
+      commandPaletteOpen: false,
+      focusTarget: null,
 
       // Ações
       setSidebarWidth: (width) =>
@@ -108,6 +134,27 @@ export const useLayoutStore = create<LayoutState>()(
             state.keepAliveTabIds.add(tabId);
           }
         }),
+
+      openCommandPalette: () =>
+        set((state) => {
+          state.commandPaletteOpen = true;
+        }),
+
+      closeCommandPalette: () =>
+        set((state) => {
+          state.commandPaletteOpen = false;
+        }),
+
+      setFocusTarget: (target) =>
+        set((state) => {
+          state.focusTarget = target;
+        }),
+
+      navigateToEntity: (target) =>
+        set((state) => {
+          state.focusTarget = target;
+          state.commandPaletteOpen = false;
+        }),
     })),
     {
       name: 'dm-layout-storage',
@@ -127,6 +174,8 @@ export const useLayoutStore = create<LayoutState>()(
           expandedGroups: new Set(persisted?.expandedGroups ?? []),
           pinnedTabIds: new Set(persisted?.pinnedTabIds ?? []),
           keepAliveTabIds: new Set(persisted?.keepAliveTabIds ?? []),
+          commandPaletteOpen: false,
+          focusTarget: null,
         };
       },
     }

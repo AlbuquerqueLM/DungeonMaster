@@ -7,9 +7,10 @@
    - Sincronização com campanha ativa e dados de combate/live
    ============================================================================ */
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import { Sidebar } from './Sidebar';
 import { WorkspaceTabs } from './WorkspaceTabs';
+import { CommandPalette } from '../search/CommandPalette';
 import { useLayoutStore } from './layoutStore';
 import type { NavTabId } from '@core/navigation';
 import { tabsRequiringCampaign } from '@core/navigation';
@@ -29,7 +30,8 @@ export function AppShell({
   liveActive,
   combatantsCount,
 }: AppShellProps) {
-  const { pinnedTabIds, keepAliveTabIds } = useLayoutStore();
+  const { pinnedTabIds, keepAliveTabIds, commandPaletteOpen, closeCommandPalette, focusTarget } =
+    useLayoutStore();
 
   // Estado das abas abertas
   const [openTabIds, setOpenTabIds] = useState<string[]>(['dashboard']);
@@ -46,7 +48,7 @@ export function AppShell({
     (tabId: string) => {
       setOpenTabIds((prev: string[]) => prev.filter((id: string) => id !== tabId));
       if (activeTabId === tabId) {
-        const remaining = openTabIds.filter((id) => id !== tabId);
+        const remaining = openTabIds.filter((id: string) => id !== tabId);
         const next: string | null =
           remaining.length > 0 ? (remaining[0] ?? 'dashboard') : 'dashboard';
         setActiveTabId(next);
@@ -103,6 +105,14 @@ export function AppShell({
     [closeTab]
   );
 
+  // Deep-linking: abre/ativa aba quando focusTarget muda (Command Palette, etc.)
+  useEffect(() => {
+    if (!focusTarget) return;
+    const { tabId } = focusTarget;
+    if (!canOpenTab(tabId)) return;
+    openTab(tabId);
+  }, [focusTarget, canOpenTab, openTab]);
+
   return (
     <div className="dm-bg-obsidian flex h-full w-full flex-col overflow-hidden">
       {/* Sidebar */}
@@ -135,6 +145,15 @@ export function AppShell({
           onTabReorder={reorderTabs}
         />
       </div>
+
+      {/* Command Palette (Ctrl+K) */}
+      {commandPaletteOpen && (
+        <CommandPalette
+          open={commandPaletteOpen}
+          onClose={closeCommandPalette}
+          activeCampaignId={activeCampaignId}
+        />
+      )}
     </div>
   );
 }
