@@ -122,12 +122,11 @@ export const useNarrationStore = create<NarrationStore>()(
       })),
 
     loadFromCanvas: (canvas) => {
-      const nodes: NarrationCanvasNode[] =
-        canvas.nodes_json ? JSON.parse(canvas.nodes_json) : [];
-      const edges: NarrationCanvasEdge[] =
-        canvas.edges_json ? JSON.parse(canvas.edges_json) : [];
-      const viewport: NarrationCanvasViewport =
-        canvas.viewport_json ? JSON.parse(canvas.viewport_json) : DEFAULT_VIEWPORT;
+      const nodes: NarrationCanvasNode[] = canvas.nodes_json ? JSON.parse(canvas.nodes_json) : [];
+      const edges: NarrationCanvasEdge[] = canvas.edges_json ? JSON.parse(canvas.edges_json) : [];
+      const viewport: NarrationCanvasViewport = canvas.viewport_json
+        ? JSON.parse(canvas.viewport_json)
+        : DEFAULT_VIEWPORT;
 
       set({
         currentCanvas: canvas,

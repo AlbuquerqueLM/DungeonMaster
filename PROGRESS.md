@@ -386,3 +386,63 @@ Implementar o Motor de Busca Global conectado ao índice SQLite FTS5, permitindo
 ### Proximos passos (visao)
 - Passo 10/50 — (futuro) Refinamentos de busca e navegação profunda
 - … (ate o Passo 50)
+
+---
+
+## Passo 12/50 — Motor de Planilhas (Engine Excel/LibreOffice Calc) [x]
+
+### Objetivo
+Implementar a aba "Planilhas" (`src/modules/campaign/spreadsheets/`), entregando um ambiente de planilhas eletrônicas completo e fiel à experiência do Microsoft Excel / LibreOffice Calc (atalhos, fórmulas, manipulação de células e formatação visual avançada), perfeitamente integrado ao Dark Mode do DungeonMaster e ao banco SQLite.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/src/domain/spreadsheet/mod.rs` — entidades `Spreadsheet`, `SpreadsheetSummary`, `TemplateType` (blank, treasury_economy, calendar_time_control, random_encounters_d100, xp_evolution), trait `SpreadsheetRepository`, `SpreadsheetError`, marcador DDD `SpreadsheetModule`
+- [x] `src-tauri/src/domain/spreadsheet/repository.rs` — trait `SpreadsheetRepository` com `create`, `find_by_id`, `list_by_campaign`, `rename`, `save_data`, `delete`; `TemplateSummary` com descrições
+- [x] `src-tauri/src/application/spreadsheet/mod.rs` + `use_cases.rs` — DTOs de comando/resposta e casos de uso: `ListSpreadsheetsUseCase`, `CreateSpreadsheetUseCase`, `GetSpreadsheetUseCase`, `SaveSpreadsheetDataUseCase`, `RenameSpreadsheetUseCase`, `DeleteSpreadsheetUseCase`
+- [x] `src-tauri/src/infrastructure/database/spreadsheet_repository.rs` — implementação SQLx do repositório + importação (.xlsx/.xls via `calamine`, .csv via parser nativo) e exportação (.xlsx via `rust_xlsxwriter` preservando fórmulas, larguras, cores, bordas)
+- [x] `src-tauri/src/presentation/spreadsheet_commands.rs` — comandos IPC: `list_spreadsheets`, `create_spreadsheet`, `get_spreadsheet`, `save_spreadsheet_data`, `rename_spreadsheet`, `delete_spreadsheet`, `list_spreadsheet_templates`, `import_spreadsheet`, `export_spreadsheet`
+- [x] `src-tauri/src/app_state.rs` — `spreadsheet_repo: SqliteSpreadsheetRepository` adicionado ao `AppState`
+- [x] `src-tauri/src/main.rs` — plugin `tauri-plugin-dialog` + 9 comandos IPC registrados no `invoke_handler`
+- [x] `src-tauri/src/domain/mod.rs`, `application/mod.rs`, `infrastructure/database/mod.rs`, `presentation/mod.rs` — módulos registrados
+
+#### Frontend (React/TypeScript)
+- [x] `src/modules/campaign/spreadsheets/types.ts` — tipos `Spreadsheet`, `SpreadsheetSummary`, `WorkbookData`, `Sheet`, `Cell`, `CellFormat`, `SelectionState`, `ViewportState`, comandos IPC
+- [x] `src/modules/campaign/spreadsheets/ipc.ts` — cliente IPC tipado (9 comandos) + `openFileDialog`/`saveFileDialog`
+- [x] `src/modules/campaign/spreadsheets/store.ts` — Zustand `useSpreadsheetStore` com estado reativo, autosave debounce 1500ms
+- [x] `src/modules/campaign/spreadsheets/page.tsx` — tela completa: file manager lateral, toolbar de formatação, barra de fórmulas (fx), grade CSS Grid, abas inferiores, indicador de salvamento
+- [x] `src/modules/campaign/spreadsheets/components/` — `SpreadsheetFileManager`, `FormulaBar`, `Toolbar`, `SheetTabs`, `SpreadsheetGrid`
+- [x] `src/modules/campaign/spreadsheets/index.ts` — barrel exports
+- [x] `src/modules/campaign/pages/spreadsheets.tsx` — bridge para o Navigation Registry (`@modules/campaign/pages/spreadsheets`)
+- [x] Templates prontos de RPG: Planilha em Branco, Tesouro & Economia da Party, Calendário & Controle de Tempo, Tabela de Encontros Aleatórios (d100), Controle de XP & Evolução
+- [x] Importação/exportação nativa .xlsx/.csv via backend
+- [x] Atalhos: Ctrl+S (salvar), F2 (editar), Setas (navegar), Enter/Esc (confirmar/cancelar)
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direcao | Payload de entrada | Payload de saida | Status |
+|---------|---------|--------------------|------------------|--------|
+| `global_search` | RPC (invoke) | `{ campaign_id, query, entity_filters?, limit? }` | `GlobalSearchResponse { results, total }` | `[x]` exposto |
+| `list_spreadsheets` | RPC (invoke) | `{ campaign_id: string }` | `ListSpreadsheetsResponse` | `[x]` exposto |
+| `create_spreadsheet` | RPC (invoke) | `CreateSpreadsheetCommand` | `CreateSpreadsheetResponse` | `[x]` exposto |
+| `get_spreadsheet` | RPC (invoke) | `{ id: string }` | `GetSpreadsheetResponse` | `[x]` exposto |
+| `save_spreadsheet_data` | RPC (invoke) | `SaveSpreadsheetDataCommand` | `SaveSpreadsheetDataResponse` | `[x]` exposto |
+| `rename_spreadsheet` | RPC (invoke) | `RenameSpreadsheetCommand` | `Spreadsheet` | `[x]` exposto |
+| `delete_spreadsheet` | RPC (invoke) | `DeleteSpreadsheetCommand` | `void` | `[x]` exposto |
+| `list_spreadsheet_templates` | RPC (invoke) | nenhum | `ListTemplatesResponse` | `[x]` exposto |
+| `import_spreadsheet` | RPC (invoke) | `ImportSpreadsheetCommand` | `ImportSpreadsheetResponse` | `[x]` exposto |
+| `export_spreadsheet` | RPC (invoke) | `ExportSpreadsheetCommand` | `ExportSpreadsheetResponse` | `[x]` exposto |
+
+#### Qualidade estatica (Passo 12/50)
+- [x] `cargo clippy -- -D warnings`: 0 alertas
+- [x] `cargo test`: 23 testes passando
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de producao concluido sem avisos
+- [x] `npx vitest run`: 1 teste passando
+
+#### Dependencias instaladas (backend/Rust, novas)
+- `calamine` (v0.21) — leitura .xlsx, .xls, .ods, .csv
+- `rust_xlsxwriter` (v0.18) — escrita .xlsx
+- `tauri-plugin-dialog` (v2) — diálogos nativos de arquivo
+

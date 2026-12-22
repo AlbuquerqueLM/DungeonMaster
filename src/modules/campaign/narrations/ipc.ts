@@ -30,12 +30,13 @@ export async function listNarrationCanvases(
 export async function createNarrationCanvas(
   input: CreateNarrationCanvasCommand
 ): Promise<CreateNarrationCanvasResponse> {
-  return invoke<CreateNarrationCanvasResponse>('create_narration_canvas', input as unknown as InvokeArgs);
+  return invoke<CreateNarrationCanvasResponse>(
+    'create_narration_canvas',
+    input as unknown as InvokeArgs
+  );
 }
 
-export async function getNarrationCanvas(
-  canvasId: string
-): Promise<GetNarrationCanvasResponse> {
+export async function getNarrationCanvas(canvasId: string): Promise<GetNarrationCanvasResponse> {
   return invoke<GetNarrationCanvasResponse>('get_narration_canvas', {
     canvas_id: canvasId,
   } as unknown as InvokeArgs);
@@ -44,7 +45,10 @@ export async function getNarrationCanvas(
 export async function saveNarrationCanvasState(
   input: SaveNarrationCanvasStateCommand
 ): Promise<SaveNarrationCanvasStateResponse> {
-  return invoke<SaveNarrationCanvasStateResponse>('save_narration_canvas_state', input as unknown as InvokeArgs);
+  return invoke<SaveNarrationCanvasStateResponse>(
+    'save_narration_canvas_state',
+    input as unknown as InvokeArgs
+  );
 }
 
 export async function renameNarrationCanvas(
@@ -57,14 +61,15 @@ export async function renameNarrationCanvas(
   } as unknown as InvokeArgs);
 }
 
-export async function deleteNarrationCanvas(
-  input: DeleteNarrationCanvasCommand
-): Promise<void> {
+export async function deleteNarrationCanvas(input: DeleteNarrationCanvasCommand): Promise<void> {
   return invoke<void>('delete_narration_canvas', input as unknown as InvokeArgs);
 }
 
 export async function hydrateCanvasEntities(
   input: HydrateCanvasEntitiesCommand
 ): Promise<HydrateCanvasEntitiesResponse> {
-  return invoke<HydrateCanvasEntitiesResponse>('hydrate_canvas_entities', input as unknown as InvokeArgs);
+  return invoke<HydrateCanvasEntitiesResponse>(
+    'hydrate_canvas_entities',
+    input as unknown as InvokeArgs
+  );
 }

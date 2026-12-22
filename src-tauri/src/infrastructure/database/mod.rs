@@ -1,5 +1,7 @@
 pub mod campaign_repository;
 pub mod narration_repository;
+pub mod quest_repository;
+pub mod spreadsheet_repository;
 pub mod pool;
 pub mod pool_tests;
 #[cfg(test)]

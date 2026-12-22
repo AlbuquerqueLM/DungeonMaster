@@ -66,19 +66,15 @@ export function NarrationGroupFrame({
 
   return (
     <div
-      className="relative group"
+      className="group relative"
       style={{
         width,
         height,
         border: `${selected ? 2 : 1}px solid ${groupColor}`,
         borderRadius: 8,
-        backgroundColor: selected
-          ? `rgba(${hexToRgb(groupColor)}, 0.1)`
-          : 'transparent',
+        backgroundColor: selected ? `rgba(${hexToRgb(groupColor)}, 0.1)` : 'transparent',
         transition: 'all 0.2s ease',
-        boxShadow: selected
-          ? `0 0 20px ${groupColor}40`
-          : '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+        boxShadow: selected ? `0 0 20px ${groupColor}40` : '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
       }}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
@@ -92,7 +88,7 @@ export function NarrationGroupFrame({
           cursor: 'move',
         }}
       >
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex min-w-0 items-center gap-2">
           <RpgIcon name="game-icons:folder" size="sm" variant="default" />
           {isTitleEditing ? (
             <Input
@@ -103,12 +99,12 @@ export function NarrationGroupFrame({
                 if (e.key === 'Enter') handleEndTitleEdit();
                 if (e.key === 'Escape') setIsTitleEditing(false);
               }}
-              className="bg-transparent border-none text-sm font-bold w-full focus:ring-0 py-0 px-0"
+              className="w-full border-none bg-transparent px-0 py-0 text-sm font-bold focus:ring-0"
               autoFocus
             />
           ) : (
             <h3
-              className="text-sm font-bold truncate"
+              className="truncate text-sm font-bold"
               onDoubleClick={handleStartTitleEdit}
               title={data.title}
             >
@@ -116,7 +112,7 @@ export function NarrationGroupFrame({
             </h3>
           )}
         </div>
-        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
           <Badge variant="slate" className="text-xs">
             Grupo
           </Badge>
@@ -135,9 +131,9 @@ export function NarrationGroupFrame({
           )}
         </div>
       </div>
-      <div className="flex-1 overflow-hidden relative">
+      <div className="relative flex-1 overflow-hidden">
         {!selected && !isHovered && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-gray-500 text-xs">
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-xs text-gray-500">
             <p>Arraste cards para dentro deste grupo</p>
           </div>
         )}

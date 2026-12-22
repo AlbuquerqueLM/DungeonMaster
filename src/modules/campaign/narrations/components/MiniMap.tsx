@@ -28,7 +28,7 @@ export function NarrationMiniMap() {
     <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-2">
       <XYFlowMiniMap
         nodeBorderRadius={2}
-        className="w-48 h-32 bg-gray-900/80 border border-gray-600 rounded-lg shadow-2xl"
+        className="h-32 w-48 rounded-lg border border-gray-600 bg-gray-900/80 shadow-2xl"
         pannable={false}
         zoomable={false}
       />
@@ -37,7 +37,7 @@ export function NarrationMiniMap() {
           variant="outline"
           size="sm"
           onClick={handleFitView}
-          className="flex-1 text-[10px] px-2 py-1"
+          className="flex-1 px-2 py-1 text-[10px]"
           leftIcon="game-icons:magnifying-glass"
         >
           Ajustar
@@ -46,19 +46,19 @@ export function NarrationMiniMap() {
           variant="outline"
           size="sm"
           onClick={handleZoomOut}
-          className="text-[10px] px-2 py-1"
+          className="px-2 py-1 text-[10px]"
           leftIcon="game-icons:zoom-out"
         >
           −
         </Button>
-        <span className="text-[10px] text-gray-400 font-mono">
+        <span className="font-mono text-[10px] text-gray-400">
           {Math.round(viewport.zoom * 100)}%
         </span>
         <Button
           variant="outline"
           size="sm"
           onClick={handleZoomIn}
-          className="text-[10px] px-2 py-1"
+          className="px-2 py-1 text-[10px]"
           leftIcon="game-icons:zoom-in"
         >
           +

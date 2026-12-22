@@ -15,6 +15,8 @@ use presentation::campaign_commands;
 use presentation::commands;
 use presentation::media_protocol;
 use presentation::narration_commands;
+use presentation::quest_commands;
+use presentation::spreadsheet_commands;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // --- Inicialização da telemetria (logs estruturados rotativos + panic hook) ---
@@ -59,6 +61,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     })?;
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(app_state.clone())
         // Registro do protocolo customizado dm-media:// (protege contra Path Traversal).
         .register_uri_scheme_protocol("dm-media", |_ctx, request| {
@@ -90,6 +93,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             narration_commands::rename_narration_canvas,
             narration_commands::delete_narration_canvas,
             narration_commands::hydrate_canvas_entities,
+            spreadsheet_commands::list_spreadsheets,
+            spreadsheet_commands::create_spreadsheet,
+            spreadsheet_commands::get_spreadsheet,
+            spreadsheet_commands::save_spreadsheet_data,
+            spreadsheet_commands::rename_spreadsheet,
+            spreadsheet_commands::delete_spreadsheet,
+            spreadsheet_commands::list_spreadsheet_templates,
+            spreadsheet_commands::import_spreadsheet,
+            spreadsheet_commands::export_spreadsheet,
+            quest_commands::list_quests,
+            quest_commands::get_quest,
+            quest_commands::create_quest,
+            quest_commands::update_quest,
+            quest_commands::move_and_reorder_quest,
+            quest_commands::quick_create_quest,
+            quest_commands::delete_quest,
         ])
         .setup(move |_app| {
             // Registra e loga os módulos de domínio carregados (DDD).

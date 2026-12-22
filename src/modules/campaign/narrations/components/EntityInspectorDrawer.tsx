@@ -64,7 +64,7 @@ export function EntityInspectorDrawer({
       width="w-96"
     >
       {!entity ? (
-        <div className="flex items-center justify-center py-10 dm-text-xs dm-text-muted">
+        <div className="dm-text-xs dm-text-muted flex items-center justify-center py-10">
           Carregando detalhes da entidade…
         </div>
       ) : (
@@ -91,9 +91,7 @@ export function EntityInspectorDrawer({
               />
             </div>
             <div className="flex-1">
-              <div className="dm-font-display dm-text-lg dm-text-primary">
-                {entity.title}
-              </div>
+              <div className="dm-font-display dm-text-lg dm-text-primary">{entity.title}</div>
               <div className="dm-text-xs dm-text-muted mt-1">
                 {entity.entity_type} • {entity.entity_id.slice(0, 8)}…
               </div>
@@ -110,13 +108,13 @@ export function EntityInspectorDrawer({
                             ? 'emerald'
                             : 'slate'
                   }
-                  className="mt-1 dm-text-xs"
+                  className="dm-text-xs mt-1"
                 >
                   {entity.status}
                 </Badge>
               )}
               {entity.is_deleted && (
-                <Badge variant="crimson" className="mt-1 dm-text-xs">
+                <Badge variant="crimson" className="dm-text-xs mt-1">
                   Entidade removida
                 </Badge>
               )}
@@ -124,30 +122,28 @@ export function EntityInspectorDrawer({
           </div>
 
           {/* Conteúdo específico por tipo */}
-          <div className="dm-bg-slate rounded-lg border border-subtle p-4">
-            <h5 className="dm-text-xs dm-font-mono dm-text-secondary mb-2">
-              Detalhes
-            </h5>
-            {entity.entity_type === 'NPC' || entity.entity_type === 'SHEET' && (
-              <>
-                <div className="grid grid-cols-2 gap-3 mb-3">
-                  <div className="dm-text-xs">
-                    <span className="dm-text-muted">Jogador:</span>
-                    <div className="dm-text-sm">{entity.extra.player_name ?? '—'}</div>
-                  </div>
-                  <div className="dm-text-xs">
-                    <span className="dm-text-muted">Local:</span>
-                    <div className="dm-text-sm">
-                      {entity.extra.home_location_id ? 'Definido' : 'Não definido'}
+          <div className="dm-bg-slate border-subtle rounded-lg border p-4">
+            <h5 className="dm-text-xs dm-font-mono dm-text-secondary mb-2">Detalhes</h5>
+            {entity.entity_type === 'NPC' ||
+              (entity.entity_type === 'SHEET' && (
+                <>
+                  <div className="mb-3 grid grid-cols-2 gap-3">
+                    <div className="dm-text-xs">
+                      <span className="dm-text-muted">Jogador:</span>
+                      <div className="dm-text-sm">{entity.extra.player_name ?? '—'}</div>
+                    </div>
+                    <div className="dm-text-xs">
+                      <span className="dm-text-muted">Local:</span>
+                      <div className="dm-text-sm">
+                        {entity.extra.home_location_id ? 'Definido' : 'Não definido'}
+                      </div>
                     </div>
                   </div>
-                </div>
-                <div className="dm-text-xs dm-text-muted">
-                  Traços de personalidade e motivações estão disponíveis na
-                  aba de NPCs.
-                </div>
-              </>
-            )}
+                  <div className="dm-text-xs dm-text-muted">
+                    Traços de personalidade e motivações estão disponíveis na aba de NPCs.
+                  </div>
+                </>
+              ))}
             {entity.entity_type === 'LOCATION' && (
               <>
                 <div className="mb-3">
@@ -170,7 +166,7 @@ export function EntityInspectorDrawer({
             )}
             {entity.entity_type === 'QUEST' && (
               <>
-                <div className="grid grid-cols-2 gap-3 mb-3">
+                <div className="mb-3 grid grid-cols-2 gap-3">
                   <div className="dm-text-xs">
                     <span className="dm-text-muted">Prioridade:</span>
                     <div className="dm-text-sm">{entity.extra.priority ?? 0}</div>
@@ -202,25 +198,26 @@ export function EntityInspectorDrawer({
                 )}
               </>
             )}
-            {entity.entity_type === 'MAP' || entity.entity_type === 'GRID' && (
-              <>
-                <div className="grid grid-cols-2 gap-3 mb-3">
-                  <div className="dm-text-xs">
-                    <span className="dm-text-muted">Tipo:</span>
-                    <div className="dm-text-sm">{entity.extra.map_type ?? '—'}</div>
-                  </div>
-                  <div className="dm-text-xs">
-                    <span className="dm-text-muted">Dimensões:</span>
-                    <div className="dm-text-sm">
-                      {entity.extra.width_px ?? 0} × {entity.extra.height_px ?? 0} px
+            {entity.entity_type === 'MAP' ||
+              (entity.entity_type === 'GRID' && (
+                <>
+                  <div className="mb-3 grid grid-cols-2 gap-3">
+                    <div className="dm-text-xs">
+                      <span className="dm-text-muted">Tipo:</span>
+                      <div className="dm-text-sm">{entity.extra.map_type ?? '—'}</div>
+                    </div>
+                    <div className="dm-text-xs">
+                      <span className="dm-text-muted">Dimensões:</span>
+                      <div className="dm-text-sm">
+                        {entity.extra.width_px ?? 0} × {entity.extra.height_px ?? 0} px
+                      </div>
                     </div>
                   </div>
-                </div>
-                <p className="dm-text-xs dm-text-muted">
-                  Use o botão abaixo para abrir este mapa na aba correspondente.
-                </p>
-              </>
-            )}
+                  <p className="dm-text-xs dm-text-muted">
+                    Use o botão abaixo para abrir este mapa na aba correspondente.
+                  </p>
+                </>
+              ))}
           </div>
 
           {/* Ações */}

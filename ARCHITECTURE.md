@@ -645,3 +645,42 @@ Quando o Command Palette (ou qualquer outro disparador) chama navigateToEntity, 
 - npm run build: build de producao concluido sem avisos
 - npx vitest run: 1 teste passando
 
+## 28. Motor de Planilhas (Passo 12/50)
+
+O motor de planilhas permite ao narrador criar, editar e gerenciar pastas de trabalho eletrônicas estilo Excel/LibreOffice Calc dentro da campanha, com persistência no SQLite, importação/exportação .xlsx/.csv e engine de células própria.
+
+### 28.1 Backend (Rust)
+
+Localizado em `src-tauri/src/{domain,application,infrastructure,presentation}/spreadsheet/`:
+
+- **Domain** (`domain/spreadsheet/`): entidades `Spreadsheet`, `SpreadsheetSummary`, `TemplateType` (blank, treasury_economy, calendar_time_control, random_encounters_d100, xp_evolution), trait `SpreadsheetRepository`, `SpreadsheetError`.
+- **Application** (`application/spreadsheet/`): DTOs `CreateSpreadsheetCommand`, `GetSpreadsheetResponse`, `ListSpreadsheetsResponse`, `SaveSpreadsheetDataCommand`, `RenameSpreadsheetCommand`, `DeleteSpreadsheetCommand`; casos de uso `ListSpreadsheetsUseCase`, `CreateSpreadsheetUseCase`, `GetSpreadsheetUseCase`, `SaveSpreadsheetDataUseCase`, `RenameSpreadsheetUseCase`, `DeleteSpreadsheetUseCase`.
+- **Infrastructure** (`infrastructure/database/spreadsheet_repository.rs`): implementação SQLx do `SpreadsheetRepository` + funções de importação (`calamine` para .xlsx/.xls/.ods/.csv) e exportação (`rust_xlsxwriter` para .xlsx preservando fórmulas, larguras, cores, bordas).
+- **Presentation** (`presentation/spreadsheet_commands.rs`): comandos IPC `list_spreadsheets`, `create_spreadsheet`, `get_spreadsheet`, `save_spreadsheet_data`, `rename_spreadsheet`, `delete_spreadsheet`, `list_spreadsheet_templates`, `import_spreadsheet`, `export_spreadsheet`.
+- **AppState**: `spreadsheet_repo: SqliteSpreadsheetRepository` injetado via `Manager::manage`.
+- **main.rs**: plugin `tauri-plugin-dialog` registrado + 9 novos comandos no `invoke_handler`.
+
+A tabela `spreadsheets` já existia na migration `0001` (id, campaign_id, title, workbook_data_json, updated_at) e é indexada no FTS5 pela migration `0003` (content_type = 'spreadsheet').
+
+### 28.2 Frontend (React/TypeScript)
+
+Localizado em `src/modules/campaign/spreadsheets/`:
+
+- **types.ts**: contratos TypeScript espelhando o backend + modelo de dados da workbook (`WorkbookData`, `Sheet`, `Cell`, `CellFormat`, `SelectionState`, `ViewportState`).
+- **ipc.ts**: cliente IPC tipado para todos os 9 comandos + `openFileDialog`/`saveFileDialog` via `tauri-plugin-dialog` (invoke).
+- **store.ts**: Zustand store `useSpreadsheetStore` com estado reativo de pastas de trabalho, workbook, células, seleção, viewport, modo de edição e autosave.
+- **page.tsx**: tela completa com file manager lateral (lista de planilhas, criar, importar, excluir), toolbar de formatação (negrito, itálico, sublinhado, tachado, cores, alinhamento, formato numérico), barra de fórmulas (fx), grade de células renderizada em CSS Grid com seleção, navegação por teclado (setas, F2), abas de planilha inferior, autosave debounce (1500ms) e salvamento forçado (Ctrl+S).
+- **components/**: `SpreadsheetFileManager`, `FormulaBar`, `Toolbar`, `SheetTabs`, `SpreadsheetGrid`.
+- **Dark Mode**: alinhado aos tokens CSS `--dm-bg-obsidian`, `--dm-bg-slate`, `--dm-accent-gold`, fonte JetBrains Mono para dados numéricos.
+
+### 28.3 Atalhos de teclado
+
+| Atalho | Ação |
+|--------|------|
+| Ctrl+S | Salvar planilha |
+| F2 | Editar célula ativa |
+| Setas | Navegar entre células |
+| Enter | Confirmar edição |
+| Esc | Cancelar edição |
+
+

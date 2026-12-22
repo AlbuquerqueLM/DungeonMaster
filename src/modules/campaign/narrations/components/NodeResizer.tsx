@@ -12,22 +12,14 @@ interface NodeResizerProps {
   className?: string;
 }
 
-export function NodeResizer({
-  width,
-  height,
-  onResize,
-  className = '',
-}: NodeResizerProps) {
+export function NodeResizer({ width, height, onResize, className = '' }: NodeResizerProps) {
   const [isResizing, setIsResizing] = useState(false);
 
-  const handleMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      setIsResizing(true);
-    },
-    []
-  );
+  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsResizing(true);
+  }, []);
 
   const handleMouseMove = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
@@ -46,15 +38,13 @@ export function NodeResizer({
 
   return (
     <div
-      className={[
-        'absolute -bottom-1 -right-1 flex items-end justify-end gap-1',
-        className,
-      ].join('')}
+      className={['absolute -bottom-1 -right-1 flex items-end justify-end gap-1', className].join(
+        ''
+      )}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
-    >
-    </div>
+    ></div>
   );
 }

@@ -19,10 +19,7 @@ interface AnimatedNarrationEdgeProps {
   };
 }
 
-export function AnimatedNarrationEdge({
-  id,
-  data,
-}: AnimatedNarrationEdgeProps) {
+export function AnimatedNarrationEdge({ id, data }: AnimatedNarrationEdgeProps) {
   const [isLabelEditing, setIsLabelEditing] = useState(false);
   const [label, setLabel] = useState(data.label || '');
   const edgeRef = useRef<HTMLDivElement | null>(null);
@@ -35,12 +32,9 @@ export function AnimatedNarrationEdge({
     setLabel(data.label || '');
   }, [data.label]);
 
-  const handleLabelChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      setLabel(e.target.value);
-    },
-    []
-  );
+  const handleLabelChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setLabel(e.target.value);
+  }, []);
 
   const handleSaveLabel = useCallback(() => {
     setIsLabelEditing(false);
@@ -94,7 +88,7 @@ export function AnimatedNarrationEdge({
       />
       {label && (
         <div
-          className="absolute bg-gray-800 border border-gray-600 rounded px-2 py-0.5 text-xs text-gray-200 shadow-lg z-20 cursor-pointer"
+          className="absolute z-20 cursor-pointer rounded border border-gray-600 bg-gray-800 px-2 py-0.5 text-xs text-gray-200 shadow-lg"
           style={{
             transform: 'translate(-50%, -100%)',
             whiteSpace: 'nowrap',
@@ -108,7 +102,7 @@ export function AnimatedNarrationEdge({
               onChange={handleLabelChange}
               onKeyDown={handleLabelKeyDown}
               onBlur={handleSaveLabel}
-              className="bg-transparent border-none text-xs w-auto focus:ring-0 py-0 px-0 text-gray-200"
+              className="w-auto border-none bg-transparent px-0 py-0 text-xs text-gray-200 focus:ring-0"
               autoFocus
             />
           ) : (
@@ -118,7 +112,7 @@ export function AnimatedNarrationEdge({
       )}
       {isAnimated && (
         <div
-          className="absolute bg-crimson/20 border border-crimson/50 text-crimson text-[10px] rounded px-1.5 py-0.5 z-20"
+          className="bg-crimson/20 border-crimson/50 text-crimson absolute z-20 rounded border px-1.5 py-0.5 text-[10px]"
           style={{ transform: 'translate(-50%, -110%)' }}
         >
           Linha da História
@@ -127,20 +121,3 @@ export function AnimatedNarrationEdge({
     </div>
   );
 }
-
-export const narrationEdgeType = AnimatedNarrationEdge as React.ComponentType<{
-  id: string;
-  source: string;
-  target: string;
-  sourceHandle?: string;
-  targetHandle?: string;
-  data: { label?: string; animated?: boolean; style?: Record<string, unknown>; color?: string };
-  markerEnd?: any;
-  style?: React.CSSProperties;
-  className?: string;
-  label?: string;
-  labelBgPadding?: [number, number];
-  labelBgBorderRadius?: number;
-  labelBgStyle?: React.CSSProperties;
-  labelStyle?: React.CSSProperties;
-}>;

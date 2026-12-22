@@ -4,7 +4,7 @@
    hidratação em lote via FTS5 e deep-linking entre módulos.
    ============================================================================ */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useCampaignStore } from '@core/campaigns';
 import {
   listNarrationCanvases,
@@ -12,7 +12,6 @@ import {
   getNarrationCanvas,
   saveNarrationCanvasState,
   deleteNarrationCanvas,
-  hydrateCanvasEntities,
   useNarrationStore,
   NarrationCanvasSummary,
 } from '.';
@@ -28,29 +27,12 @@ import { Button } from '@shared/components/ui';
 import { Input } from '@shared/components/ui';
 import { EmptyState } from '@shared/components/ui';
 import { RpgIcon } from '@shared/components/icons';
-import type {
-  EntityType,
-  HydratedEntitySummary,
-  NarrationCanvasNode,
-} from './types';
+import type { EntityType, NarrationCanvasNode } from './types';
 
 const SAVE_DEBOUNCE_MS = 1000;
 
-const ENTITY_TYPE_TO_TAB: Record<string, string> = {
-  NPC: 'npcs',
-  SHEET: 'sheets',
-  LOCATION: 'locations',
-  QUEST: 'quests',
-  MAP: 'world-map',
-  GRID: 'grids',
-};
-
 export function NarrationCanvasPage() {
-  const {
-    activeCampaignId,
-    campaigns,
-    setActiveCampaign,
-  } = useCampaignStore();
+  const { activeCampaignId, campaigns, setActiveCampaign } = useCampaignStore();
   const {
     currentCanvas,
     nodes,
@@ -62,7 +44,6 @@ export function NarrationCanvasPage() {
     clear,
     saveToState,
     hydratedEntities,
-    hydrateEntities,
   } = useNarrationStore();
 
   const [canvases, setCanvases] = useState<NarrationCanvasSummary[]>([]);
@@ -70,15 +51,11 @@ export function NarrationCanvasPage() {
   const [newCanvasTitle, setNewCanvasTitle] = useState('');
   const [selectedCanvasId, setSelectedCanvasId] = useState<string | null>(null);
   const [saveTimeout, setSaveTimeout] = useState<ReturnType<typeof setTimeout> | null>(null);
-  const [entitySidebarOpen, setEntitySidebarOpen] = useState(false);
   const [inspectorEntity, setInspectorEntity] = useState<{
     entityType: EntityType;
     entityId: string;
   } | null>(null);
-  const [entityDropData, setEntityDropData] = useState<{
-    entityType: EntityType;
-    entityId: string;
-  } | null>(null);
+  const [entitySidebarOpen, setEntitySidebarOpen] = useState(false);
 
   // Carregar canvases da campanha ativa
   const loadCanvases = useCallback(async () => {
@@ -123,7 +100,7 @@ export function NarrationCanvasPage() {
       console.error('Erro ao criar canvas:', err);
       setIsCreating(false);
     }
-  }, [activeCampaignId, newCanvasTitle, createNarrationCanvas, loadCanvas]);
+  }, [activeCampaignId, newCanvasTitle, loadCanvas]);
 
   // Salvar estado do canvas (debounced)
   const handleSave = useCallback(
@@ -140,7 +117,7 @@ export function NarrationCanvasPage() {
         console.error('Erro ao salvar canvas:', err);
       }
     },
-    [currentCanvas?.id, saveNarrationCanvasState]
+    [currentCanvas?.id]
   );
 
   // Auto-save com debounce
@@ -177,13 +154,13 @@ export function NarrationCanvasPage() {
         if (selectedCanvasId === canvasId) {
           setSelectedCanvasId(null);
           clear();
-          setCanvas(null as any);
+          setCanvas(null);
         }
       } catch (err) {
         console.error('Erro ao excluir canvas:', err);
       }
     },
-    [selectedCanvasId, deleteNarrationCanvas, clear, setCanvas]
+    [selectedCanvasId, clear, setCanvas]
   );
 
   // Adicionar nó de texto
@@ -249,7 +226,6 @@ export function NarrationCanvasPage() {
           is_inspecting: false,
         },
       });
-      setEntityDropData(null);
     },
     [currentCanvas, hydratedEntities]
   );
@@ -299,30 +275,17 @@ export function NarrationCanvasPage() {
   }, []);
 
   // Callbacks do NarrationCanvas
-  const onNodeDelete = useCallback((nodeId: string) => {
-    const { removeNode } = useNarrationStore.getState();
-    removeNode(nodeId);
+  const onNodeUpdate = useCallback((id: string, updates: Partial<NarrationCanvasNode>) => {
+    const { updateNode } = useNarrationStore.getState();
+    updateNode(id, updates);
   }, []);
-
-  const onNodeUpdate = useCallback(
-    (id: string, updates: Partial<NarrationCanvasNode>) => {
-      const { updateNode } = useNarrationStore.getState();
-      updateNode(id, updates);
-    },
-    []
-  );
 
   const onEdgeDelete = useCallback((edgeId: string) => {
     const { removeEdge } = useNarrationStore.getState();
     removeEdge(edgeId);
   }, []);
 
-  const onNodeSelect = useCallback((id: string) => {
-    const { setSelectedNodeIds } = useNarrationStore.getState();
-    setSelectedNodeIds([id]);
-  }, []);
-
-  const onCanvasResize = useCallback((width: number, height: number) => {
+  const onCanvasResize = useCallback(() => {
     // placeholder
   }, []);
 
@@ -362,9 +325,7 @@ export function NarrationCanvasPage() {
         <div className="flex-1 overflow-y-auto p-6">
           <div className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <h1 className="dm-font-display dm-text-3xl dm-text-primary mb-2">
-                Narrações
-              </h1>
+              <h1 className="dm-font-display dm-text-3xl dm-text-primary mb-2">Narrações</h1>
               <p className="dm-text-secondary">
                 Canvas infinito para estruturação de enredos não-lineares.
               </p>
@@ -386,9 +347,7 @@ export function NarrationCanvasPage() {
         <div className="flex-1 overflow-y-auto p-6">
           <div className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <h1 className="dm-font-display dm-text-3xl dm-text-primary mb-2">
-                Narrações
-              </h1>
+              <h1 className="dm-font-display dm-text-3xl dm-text-primary mb-2">Narrações</h1>
               <p className="dm-text-secondary">
                 Selecione uma campanha para acessar seus canvases de narração.
               </p>
@@ -401,9 +360,7 @@ export function NarrationCanvasPage() {
                 className="dm-bg-slate dm-border-subtle hover:dm-shadow-lg cursor-pointer rounded-lg border p-5 transition-all"
                 onClick={() => setActiveCampaign(campaign.id)}
               >
-                <h3 className="dm-font-display dm-text-lg dm-text-primary">
-                  {campaign.name}
-                </h3>
+                <h3 className="dm-font-display dm-text-lg dm-text-primary">{campaign.name}</h3>
                 <p className="dm-text-sm dm-text-muted">{campaign.narrator}</p>
               </div>
             ))}
@@ -416,7 +373,7 @@ export function NarrationCanvasPage() {
   if (canvases.length === 0 && !currentCanvas) {
     return (
       <div className="dm-bg-obsidian flex h-full w-full flex-col overflow-hidden">
-        <header className="dm-bg-elevated dm-border-subtle border-b px-6 py-4 flex items-center justify-between">
+        <header className="dm-bg-elevated dm-border-subtle flex items-center justify-between border-b px-6 py-4">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setActiveCampaign(null)}
@@ -435,12 +392,7 @@ export function NarrationCanvasPage() {
             </div>
           </div>
           <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={loadCanvases}
-              leftIcon="🔄"
-            >
+            <Button variant="outline" size="sm" onClick={loadCanvases} leftIcon="🔄">
               Atualizar
             </Button>
           </div>
@@ -456,7 +408,7 @@ export function NarrationCanvasPage() {
               </p>
             </div>
             <div className="dm-bg-slate dm-border-subtle dm-shadow rounded-lg border p-8 text-center">
-              <div className="dm-bg-elevated dm-border-subtle mb-4 flex h-16 w-16 items-center justify-center rounded-full border mx-auto">
+              <div className="dm-bg-elevated dm-border-subtle mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border">
                 <span className="dm-accent-gold h-8 w-8">📜</span>
               </div>
               <h3 className="dm-font-display dm-text-lg dm-text-primary mb-2">
@@ -471,7 +423,7 @@ export function NarrationCanvasPage() {
                     e.preventDefault();
                     handleCreateCanvas();
                   }}
-                  className="flex gap-2 max-w-md mx-auto"
+                  className="mx-auto flex max-w-md gap-2"
                 >
                   <Input
                     value={newCanvasTitle}
@@ -498,18 +450,18 @@ export function NarrationCanvasPage() {
 
   return (
     <div
-      className="dm-bg-obsidian flex h-full w-full flex-col overflow-hidden relative"
+      className="dm-bg-obsidian relative flex h-full w-full flex-col overflow-hidden"
       onDragOver={handleDragOver}
       onDrop={handleDrop}
     >
       {/* Cabeçalho */}
-      <header className="dm-bg-elevated dm-border-subtle border-b px-6 py-4 flex items-center justify-between">
+      <header className="dm-bg-elevated dm-border-subtle flex items-center justify-between border-b px-6 py-4">
         <div className="flex items-center gap-3">
           <button
             onClick={() => {
               setSelectedCanvasId(null);
               clear();
-              setCanvas(null as any);
+              setCanvas(null);
             }}
             className="dm-text-muted hover:dm-text-primary p-1 transition-colors"
             aria-label="Voltar"
@@ -526,12 +478,7 @@ export function NarrationCanvasPage() {
           </div>
         </div>
         <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={loadCanvases}
-            leftIcon="🔄"
-          >
+          <Button variant="outline" size="sm" onClick={loadCanvases} leftIcon="🔄">
             Atualizar
           </Button>
           {isCreating ? (
@@ -556,22 +503,13 @@ export function NarrationCanvasPage() {
               >
                 Criar
               </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setIsCreating(false)}
-              >
+              <Button variant="ghost" size="sm" onClick={() => setIsCreating(false)}>
                 Cancelar
               </Button>
             </form>
           ) : (
             <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsCreating(true)}
-                leftIcon="✚"
-              >
+              <Button variant="outline" size="sm" onClick={() => setIsCreating(true)} leftIcon="✚">
                 Novo Canvas
               </Button>
               <Button
@@ -587,15 +525,11 @@ export function NarrationCanvasPage() {
         </div>
       </header>
 
-      <div className="flex-1 overflow-hidden relative">
+      <div className="relative flex-1 overflow-hidden">
         {/* Canvas principal */}
         <NarrationCanvas
-          _canvasId={currentCanvas?.id || ''}
-          _onSave={() => {}}
-          _onNodeDelete={onNodeDelete}
           _onNodeUpdate={onNodeUpdate}
           _onEdgeDelete={onEdgeDelete}
-          _onNodeSelect={onNodeSelect}
           _onCanvasResize={onCanvasResize}
         />
         <NarrationMiniMap />
@@ -614,7 +548,7 @@ export function NarrationCanvasPage() {
         />
         {/* Indicador de salvamento */}
         {isSaving && (
-          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-2 bg-crimson/10 border border-crimson/30 rounded-full text-xs text-crimson">
+          <div className="bg-crimson/10 border-crimson/30 text-crimson absolute bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border px-4 py-2 text-xs">
             <span className="animate-pulse">●</span>
             Salvando...
           </div>
@@ -623,27 +557,27 @@ export function NarrationCanvasPage() {
 
       {/* Painel lateral de canvases */}
       {currentCanvas && (
-        <div className="absolute top-6 right-6 w-80 z-50">
+        <div className="absolute right-6 top-6 z-50 w-80">
           <Card>
             <CardHeader
               title="Canvases da Campanha"
               subtitle={`Selecionado: ${currentCanvas.title}`}
               icon="📜"
             />
-            <div className="p-4 space-y-2">
+            <div className="space-y-2 p-4">
               {canvases.map((canvas) => (
                 <button
                   key={canvas.id}
                   onClick={() => loadCanvas(canvas.id)}
                   className={[
-                    'flex items-center gap-3 rounded-md border p-2.5 text-left transition-colors text-sm',
+                    'flex items-center gap-3 rounded-md border p-2.5 text-left text-sm transition-colors',
                     canvas.id === currentCanvas.id
                       ? 'bg-gold/20 border-gold/50 text-gold'
                       : 'dm-text-secondary hover:dm-text-primary hover:bg-interactive/50 border-transparent',
                   ].join('')}
                 >
                   <RpgIcon name="game-icons:scroll" size="xs" variant="default" />
-                  <div className="flex-1 min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="dm-font-ui truncate">{canvas.title}</div>
                     <div className="dm-text-[10px] dm-text-muted truncate">
                       {canvas.node_count} nós • {canvas.edge_count} conexões

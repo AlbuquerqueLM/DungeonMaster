@@ -4,7 +4,7 @@
    entidades (NPCs, Lugares, Missões, Fichas, Mapas/Grids) para o canvas.
    ============================================================================ */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { RpgIcon } from '@shared/components/icons';
 import { Button } from '@shared/components/ui';
 import { Input } from '@shared/components/ui';
@@ -31,7 +31,7 @@ interface SearchHit {
   entity_type: string;
   entity_id: string;
   title: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 interface EntitySidebarProps {
@@ -41,19 +41,14 @@ interface EntitySidebarProps {
   onAddEntity: (entityType: EntityType, entityId: string) => void;
 }
 
-export function EntitySidebar({
-  campaignId,
-  isOpen,
-  onClose,
-  onAddEntity,
-}: EntitySidebarProps) {
-  const { hydrateEntities, setHydratedEntities } = useNarrationStore();
+export function EntitySidebar({ campaignId, isOpen, onClose, onAddEntity }: EntitySidebarProps) {
+  const { hydrateEntities } = useNarrationStore();
   const [activeSection, setActiveSection] = useState<EntityType>('NPC');
   const [searchQuery, setSearchQuery] = useState('');
-  const [allEntities, setAllEntities] = useState<HydratedEntitySummary[]>([]);
+  const [allEntities] = useState<HydratedEntitySummary[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
-  const loadAllEntities = async () => {
+  const loadAllEntities = useCallback(async () => {
     setIsLoading(true);
     try {
       const refs: Array<{ entity_type: EntityType; entity_id: string }> = [];
@@ -67,9 +62,7 @@ export function EntitySidebar({
       );
 
       const locations = await fetchEntitiesFromDb('locations', campaignId);
-      locations.forEach((l) =>
-        refs.push({ entity_type: 'LOCATION', entity_id: l.id })
-      );
+      locations.forEach((l) => refs.push({ entity_type: 'LOCATION', entity_id: l.id }));
 
       const quests = await fetchEntitiesFromDb('quests', campaignId);
       quests.forEach((q) => refs.push({ entity_type: 'QUEST', entity_id: q.id }));
@@ -90,7 +83,7 @@ export function EntitySidebar({
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [campaignId, hydrateEntities]);
 
   async function fetchEntitiesFromDb(table: string, campaignId: string): Promise<SearchHit[]> {
     try {
@@ -120,15 +113,12 @@ export function EntitySidebar({
   const filteredEntities = allEntities.filter(
     (e) =>
       e.entity_type === activeSection &&
-      (!searchQuery ||
-        e.title.toLowerCase().includes(searchQuery.toLowerCase()))
+      (!searchQuery || e.title.toLowerCase().includes(searchQuery.toLowerCase()))
   );
 
   const handleDragStart = (entityType: EntityType, entityId: string) => {
     const dragData = { entity_type: entityType, entity_id: entityId };
-    window.dispatchEvent(
-      new CustomEvent('dm-entity-drag-start', { detail: dragData })
-    );
+    window.dispatchEvent(new CustomEvent('dm-entity-drag-start', { detail: dragData }));
   };
 
   const handleAddEntityClick = (entityType: EntityType, entityId: string) => {
@@ -149,33 +139,23 @@ export function EntitySidebar({
         }}
         onClick={() => handleAddEntityClick(entity.entity_type, entity.entity_id)}
         className={[
-          'flex items-center gap-2 rounded-md border p-2 transition-colors text-sm cursor-pointer',
+          'flex cursor-pointer items-center gap-2 rounded-md border p-2 text-sm transition-colors',
           isDeleted
             ? 'dm-bg-crimson/5 dm-border-crimson/30 border-crimson/50'
-            : 'dm-bg-slate dm-border-subtle border-transparent hover:bg-interactive/50 hover:border-gold/50',
+            : 'dm-bg-slate dm-border-subtle hover:bg-interactive/50 hover:border-gold/50 border-transparent',
         ].join('')}
       >
         <RpgIcon
-          name={
-            ENTITY_SECTIONS.find((s) => s.id === entity.entity_type)
-              ?.icon ?? 'game-icons:tag'
-          }
+          name={ENTITY_SECTIONS.find((s) => s.id === entity.entity_type)?.icon ?? 'game-icons:tag'}
           size="xs"
           variant="default"
         />
-        <div className="flex-1 min-w-0">
-          <div className="dm-text-xs dm-font-ui dm-text-primary truncate">
-            {entity.title}
-          </div>
-          <div className="dm-text-[10px] dm-text-muted truncate">
-            {entity.subtitle ?? ''}
-          </div>
+        <div className="min-w-0 flex-1">
+          <div className="dm-text-xs dm-font-ui dm-text-primary truncate">{entity.title}</div>
+          <div className="dm-text-[10px] dm-text-muted truncate">{entity.subtitle ?? ''}</div>
         </div>
-        <Badge
-          variant={entity.is_deleted ? 'crimson' : 'slate'}
-          className="dm-text-[10px]"
-        >
-          {entity.is_deleted ? 'Removida' : entity.status ?? ''}
+        <Badge variant={entity.is_deleted ? 'crimson' : 'slate'} className="dm-text-[10px]">
+          {entity.is_deleted ? 'Removida' : (entity.status ?? '')}
         </Badge>
       </div>
     );
@@ -183,16 +163,14 @@ export function EntitySidebar({
 
   return (
     <div
-      className="fixed inset-y-0 right-0 z-50 flex h-full flex-col dm-bg-elevated dm-border-l border border-subtle shadow-2xl"
+      className="dm-bg-elevated dm-border-l border-subtle fixed inset-y-0 right-0 z-50 flex h-full flex-col border shadow-2xl"
       onClick={(e) => e.stopPropagation()}
     >
       {/* Cabeçalho */}
-      <div className="dm-bg-obsidian dm-border-subtle border-b px-4 py-3 flex items-center justify-between">
+      <div className="dm-bg-obsidian dm-border-subtle flex items-center justify-between border-b px-4 py-3">
         <div className="flex items-center gap-2">
           <RpgIcon name="game-icons:library" size="sm" variant="default" />
-          <h3 className="dm-font-display dm-text-sm dm-text-primary">
-            Acervo de Entidades
-          </h3>
+          <h3 className="dm-font-display dm-text-sm dm-text-primary">Acervo de Entidades</h3>
         </div>
         <Button variant="ghost" size="sm" onClick={onClose}>
           ✕
@@ -200,9 +178,13 @@ export function EntitySidebar({
       </div>
 
       {/* Busca e seções */}
-      <div className="p-3 space-y-3">
+      <div className="space-y-3 p-3">
         <div className="relative">
-          <RpgIcon name="lucide:search" size="xs" className="absolute left-2.5 top-2.5 dm-text-muted" />
+          <RpgIcon
+            name="lucide:search"
+            size="xs"
+            className="dm-text-muted absolute left-2.5 top-2.5"
+          />
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -220,7 +202,7 @@ export function EntitySidebar({
                 key={section.id}
                 onClick={() => setActiveSection(section.id)}
                 className={[
-                  'flex items-center gap-2 rounded-md border px-2 py-1.5 text-xs transition-colors whitespace-nowrap',
+                  'flex items-center gap-2 whitespace-nowrap rounded-md border px-2 py-1.5 text-xs transition-colors',
                   isActive
                     ? 'bg-gold/20 border-gold/50 text-gold'
                     : 'dm-text-muted hover:dm-text-primary hover:bg-interactive/50 border-transparent',
@@ -235,9 +217,9 @@ export function EntitySidebar({
         </div>
 
         {/* Lista de entidades */}
-        <div className="max-h-[60vh] overflow-y-auto space-y-1">
+        <div className="max-h-[60vh] space-y-1 overflow-y-auto">
           {isLoading ? (
-            <div className="flex items-center justify-center py-4 dm-text-xs dm-text-muted">
+            <div className="dm-text-xs dm-text-muted flex items-center justify-center py-4">
               Carregando entidades…
             </div>
           ) : filteredEntities.length === 0 ? (
@@ -254,10 +236,10 @@ export function EntitySidebar({
       </div>
 
       {/* Instruções de uso */}
-      <div className="mt-auto p-3 border-t border-subtle">
-        <div className="dm-bg-slate/30 rounded-md border border-subtle/50 p-2">
+      <div className="border-subtle mt-auto border-t p-3">
+        <div className="dm-bg-slate/30 border-subtle/50 rounded-md border p-2">
           <p className="dm-text-[10px] dm-text-muted mb-1">Como usar:</p>
-          <ul className="dm-text-[10px] dm-text-muted space-y-1 list-disc list-inside">
+          <ul className="dm-text-[10px] dm-text-muted list-inside list-disc space-y-1">
             <li>Arraste uma entidade para o canvas</li>
             <li>Ou clique para adicionar rapidamente</li>
             <li>Clique no card para inspecionar detalhes</li>

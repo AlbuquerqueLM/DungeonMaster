@@ -1,6 +1,8 @@
 use crate::infrastructure::backup::BackupService;
 use crate::infrastructure::database::campaign_repository::SqliteCampaignRepository;
 use crate::infrastructure::database::narration_repository::SqliteNarrationRepository;
+use crate::infrastructure::database::quest_repository::SqliteQuestRepository;
+use crate::infrastructure::database::spreadsheet_repository::SqliteSpreadsheetRepository;
 use crate::infrastructure::database::DatabasePool;
 use crate::infrastructure::media::processor::ImageProcessorService;
 use crate::infrastructure::storage::StorageManager;
@@ -8,13 +10,15 @@ use crate::infrastructure::storage::StorageManager;
 /// Estado global da aplicação DungeonMaster, injetado via `tauri::Manager::manage`.
 ///
 /// Contém o pool de conexões SQLite, o gerenciador de armazenamento isolado, o
-/// serviço de backup, o processador de mídia e os repositórios de campanha e
-/// narração, disponíveis a todos os comandos IPC e casos de uso.
+/// serviço de backup, o processador de mídia e os repositórios de campanha,
+/// narração, quests e planilhas, disponíveis a todos os comandos IPC e casos de uso.
 #[derive(Debug, Clone)]
 pub struct AppState {
     pub db: DatabasePool,
     pub campaign_repo: SqliteCampaignRepository,
     pub narration_repo: SqliteNarrationRepository,
+    pub quest_repo: SqliteQuestRepository,
+    pub spreadsheet_repo: SqliteSpreadsheetRepository,
     pub storage: StorageManager,
     pub backup: BackupService,
     #[allow(dead_code)]
@@ -27,10 +31,14 @@ impl AppState {
         let media_processor = ImageProcessorService::new(&storage.app_data_dir);
         let campaign_repo = SqliteCampaignRepository::new(db.clone());
         let narration_repo = SqliteNarrationRepository::new(db.clone());
+        let quest_repo = SqliteQuestRepository::new(db.clone());
+        let spreadsheet_repo = SqliteSpreadsheetRepository::new(db.clone(), storage.app_data_dir.clone());
         Self {
             db,
             campaign_repo,
             narration_repo,
+            quest_repo,
+            spreadsheet_repo,
             storage,
             backup,
             media_processor,

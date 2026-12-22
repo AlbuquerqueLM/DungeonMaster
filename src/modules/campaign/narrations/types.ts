@@ -47,6 +47,7 @@ export interface NarrationCanvasNode {
   position: { x: number; y: number };
   width?: number;
   height?: number;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   data: Record<string, any>;
   campaign_id?: string;
   entity_type?: EntityType;
@@ -66,6 +67,7 @@ export interface NarrationCanvasEdge {
   sourceHandle?: string;
   targetHandle?: string;
   animated?: boolean;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   data?: Record<string, any>;
   entity_type?: EntityType;
   entity_id?: string;
@@ -131,17 +133,13 @@ export interface HydratedEntitySummary {
   status: string | null;
   is_deleted: boolean;
   portrait_path: string | null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   extra: Record<string, any>;
 }
 
 export type NarrationNodeType = 'text_card' | 'group_frame' | 'entity_embed';
 
-export type NarrationCardStyle =
-  | 'neutral'
-  | 'gold'
-  | 'crimson'
-  | 'emerald'
-  | 'arcane';
+export type NarrationCardStyle = 'neutral' | 'gold' | 'crimson' | 'emerald' | 'arcane';
 
 export interface NarrationCardData {
   title: string;
@@ -161,6 +159,7 @@ export interface NarrationEntityEmbedData {
   status: string | null;
   is_deleted: boolean;
   portrait_path: string | null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   extra: Record<string, any>;
   is_inspecting: boolean;
 }

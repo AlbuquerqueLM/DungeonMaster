@@ -107,7 +107,7 @@ export function FloatingToolbar({
   ];
 
   return (
-    <div className="fixed top-6 left-6 z-50 flex flex-col gap-2">
+    <div className="fixed left-6 top-6 z-50 flex flex-col gap-2">
       <div className="flex flex-wrap gap-1.5">
         {toolbarActions.map((action) => (
           <Button
@@ -115,7 +115,7 @@ export function FloatingToolbar({
             variant="outline"
             size="sm"
             onClick={action.onClick}
-            className="flex items-center gap-1.5 text-xs whitespace-nowrap"
+            className="flex items-center gap-1.5 whitespace-nowrap text-xs"
             leftIcon={action.icon}
           >
             {action.label}
@@ -123,7 +123,7 @@ export function FloatingToolbar({
         ))}
       </div>
       {isSaving && (
-        <div className="flex items-center gap-2 px-2 py-1 bg-crimson/10 border border-crimson/30 rounded-md text-xs text-crimson">
+        <div className="bg-crimson/10 border-crimson/30 text-crimson flex items-center gap-2 rounded-md border px-2 py-1 text-xs">
           <span className="animate-pulse">●</span>
           Salvando canvas...
         </div>
