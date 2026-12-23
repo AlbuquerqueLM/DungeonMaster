@@ -5,6 +5,7 @@
 // ============================================================================
 
 use crate::domain::DomainModule;
+use crate::domain::cartography::{AmbientLight, ExplorationMode};
 use serde::{Deserialize, Serialize};
 
 pub mod repository;
@@ -223,11 +224,21 @@ pub struct Combatant {
     pub turn_action_state: String, // serialized as TurnActionState::as_str()
     /// PV temporÃƒÂ¡rios (apenas ADD_2E).
     pub hp_temp: i32,
-    /// ID da ficha base vinculada (opcional, para sincronizaÃƒÂ§ÃƒÂ£o).
+    /// ID da ficha base vinculada (opcional, para sincronizaÃ�ƒÂ§ÃƒÂ£o).
     pub sheet_id: Option<String>,
     pub is_alive: bool,
     pub created_at: String,
     pub updated_at: String,
+}
+
+impl Combatant {
+    pub fn conditions(&self) -> Vec<ActiveCondition> {
+        serde_json::from_str(&self.conditions_json).unwrap_or_default()
+    }
+
+    pub fn set_conditions(&mut self, conditions: Vec<ActiveCondition>) {
+        self.conditions_json = serde_json::to_string(&conditions).unwrap_or_default();
+    }
 }
 
 /// Estado de uma porta interativa durante o combate.
@@ -282,8 +293,6 @@ pub struct Battle {
     pub door_states_json: String,
     /// Log cronológico de eventos da batalha (JSON array de CombatLogEntry).
     pub combat_log_json: String,
-    /// Log cronológico de eventos da batalha (JSON array de CombatLogEntry).
-    pub combat_log_json: String,
     /// Modo de iniciativa usado na ÃƒÂºltima rolagem.
     pub initiative_mode: String, // serialized as InitiativeMode::as_str()
     /// Timestamp de inÃƒÂ­cio da rodada atual.
@@ -301,7 +310,7 @@ pub struct ActiveBattleState {
     /// Lista de combatentes desserializada.
     pub combatants: Vec<Combatant>,
     /// Efeitos ativos desserializados.
-    pub active_effects: Vec<crate::serde_json::Value>,
+    pub active_effects: Vec<serde_json::Value>,
     /// Estados de portas desserializados.
     pub door_states: Vec<crate::domain::combat::BattleDoorStateDto>,
 }
@@ -1396,6 +1405,45 @@ pub struct UndoRedoStatus {
     pub pending_undo_label: Option<String>,
     pub pending_redo_label: Option<String>,
     pub history_size: usize,
+}
+
+/// Comando: aplicar delta de saúde a combatentes.
+#[derive(Debug, Clone, Deserialize)]
+pub struct ApplyCombatantHealthDeltaCommand {
+    pub battle_id: String,
+    pub payload: HealthMutationPayload,
+}
+
+/// Payload de mutação de saúde.
+#[derive(Debug, Clone, Deserialize)]
+pub struct HealthMutationPayload {
+    pub mutation_type: String,
+    pub damage_type: Option<String>,
+    pub combatant_ids: Vec<String>,
+    pub amount: i32,
+    pub is_critical: bool,
+}
+
+/// Resultado de mutação de saúde por combatente.
+#[derive(Debug, Clone, Serialize)]
+pub struct HealthMutationResultDto {
+    pub combatant_id: String,
+    pub old_hp: i32,
+    pub new_hp: i32,
+    pub hp_temp: i32,
+    pub old_max_hp: i32,
+    pub new_max_hp: i32,
+    pub wound_track_change: Option<String>,
+    pub fatigue_change: Option<String>,
+    pub conditions_changed: Option<Vec<String>>,
+    pub is_defeated: bool,
+    pub is_critical_state: bool,
+}
+
+/// Resposta de aplicação de delta de saúde.
+#[derive(Debug, Clone, Serialize)]
+pub struct ApplyCombatantHealthDeltaResponse {
+    pub results: Vec<HealthMutationResultDto>,
 }
 
 /// Comando: desfazer última ação da batalha.

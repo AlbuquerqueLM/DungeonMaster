@@ -1,4 +1,4 @@
-﻿// ============================================================================
+// ============================================================================
 // DungeonMaster ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Repositorio SQLite de Combate (Passo 26/50)
 // Implementacao SQLx do BattleRepository para estado de batalha ativa
 // e movimentacao de tokens no tabuleiro tÃƒÆ’Ã‚Â¡tico.
@@ -11,13 +11,13 @@ use crate::domain::combat::{
     ApplyCombatantHealthDeltaResponse, ApplyConditionToCombatantsCommand,
     ApplyConditionToCombatantsResponse, Battle, Combatant,
     CombatLogEntryDto, ExportCombatLogMarkdownCommand, ExportCombatLogMarkdownResponse,
-    GetActiveBattleStateCommand, HealthMutationDto, HealthMutationResultDto,
+    GetActiveBattleStateCommand, HealthMutationType, HealthMutationResultDto, HistoryEntry, BattleHistorySnapshot,
     InitiativeQueueEntry, MoveCombatantTokenCommand, PreviousCombatTurnCommand,
     PreviousCombatTurnResponse, RemoveCombatantFromBattleCommand,
     ReorderInitiativeQueueCommand, RollBattleInitiativeCommand,
     SetCombatantInitiativeManualCommand, SetCombatantTurnActionStateCommand,
     ToggleBattleDoorCommand,
-    BattleDoorState, BattleDoorStateDto, DamageType, HealthMutationType,
+    BattleDoorState, BattleDoorStateDto, DamageType,
     InitiativeMode, TurnActionState,
     InitiativeRollResult, ConditionCategory, ConditionDurationType,
     ConditionTickTiming, ExpiredConditionAlert, RecurringEffectAlert,
@@ -96,6 +96,22 @@ impl BattleHistoryStack {
 
     pub fn push_redo(&mut self, entry: HistoryEntry) {
         self.redo_stack.push_back(entry);
+    }
+
+    pub fn push_undo(&mut self, entry: HistoryEntry) {
+        self.undo_stack.push_back(entry);
+    }
+
+    pub fn pending_undo_label(&self) -> Option<String> {
+        self.undo_label()
+    }
+
+    pub fn pending_redo_label(&self) -> Option<String> {
+        self.redo_label()
+    }
+
+    pub fn history_size(&self) -> usize {
+        self.len()
     }
 
     pub fn can_undo(&self) -> bool {
@@ -1333,9 +1349,11 @@ impl SqliteCombatRepository {
                 updated_at: now.clone(),
             };
 
-            combatants[combatant_idx]
-                .conditions
-                .push(condition.clone());
+            {
+                let mut conditions = combatants[combatant_idx].conditions();
+                conditions.push(condition.clone());
+                combatants[combatant_idx].set_conditions(conditions);
+            }
 
             results.push(ConditionApplicationResult {
                 combatant_id: target.combatant_id.clone(),
@@ -1385,19 +1403,25 @@ impl SqliteCombatRepository {
                 ))
             })?;
 
-        let condition_idx = combatants[combatant_idx]
-            .conditions
-            .iter()
-            .position(|c| c.id == input.condition_id)
-            .ok_or_else(|| {
-                AppError::NotFound(format!(
-                    "condiÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o nÃƒÆ’Ã‚Â£o encontrada no combatente: {}",
-                    input.condition_id
-                ))
-            })?;
+        let condition_idx = {
+            let conditions = combatants[combatant_idx].conditions();
+            conditions
+                .iter()
+                .position(|c| c.id == input.condition_id)
+                .ok_or_else(|| {
+                    AppError::NotFound(format!(
+                        "condiÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o nÃƒÆ’Ã‚Â£o encontrada no combatente: {}",
+                        input.condition_id
+                    ))
+                })?
+        };
 
-            combatants[combatant_idx].conditions[condition_idx].remaining_duration = input.new_duration;
-            combatants[combatant_idx].conditions[condition_idx].updated_at = Utc::now().to_rfc3339();
+        {
+            let mut conditions = combatants[combatant_idx].conditions();
+            conditions[condition_idx].remaining_duration = input.new_duration;
+            conditions[condition_idx].updated_at = Utc::now().to_rfc3339();
+            combatants[combatant_idx].set_conditions(conditions);
+        }
 
         let combatants_json = serde_json::to_string(&combatants).map_err(|e| {
             AppError::Infrastructure(format!("falha ao serializar combatentes: {e}"))
@@ -1443,18 +1467,24 @@ impl SqliteCombatRepository {
                 ))
             })?;
 
-        let condition_idx = combatants[combatant_idx]
-            .conditions
-            .iter()
-            .position(|c| c.id == input.condition_id)
-            .ok_or_else(|| {
-                AppError::NotFound(format!(
-                    "condiÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o nÃƒÆ’Ã‚Â£o encontrada no combatente: {}",
-                    input.condition_id
-                ))
-            })?;
+        let condition_idx = {
+            let conditions = combatants[combatant_idx].conditions();
+            conditions
+                .iter()
+                .position(|c| c.id == input.condition_id)
+                .ok_or_else(|| {
+                    AppError::NotFound(format!(
+                        "condiÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o nÃƒÆ’Ã‚Â£o encontrada no combatente: {}",
+                        input.condition_id
+                    ))
+                })?
+        };
 
-        combatants[combatant_idx].conditions.remove(condition_idx);
+        {
+            let mut conditions = combatants[combatant_idx].conditions();
+            conditions.remove(condition_idx);
+            combatants[combatant_idx].set_conditions(conditions);
+        }
         combatants[combatant_idx].updated_at = Utc::now().to_rfc3339();
 
         let combatants_json = serde_json::to_string(&combatants).map_err(|e| {
@@ -1500,7 +1530,8 @@ impl SqliteCombatRepository {
         for combatant in combatants.iter_mut() {
             let mut conditions_to_remove = Vec::new();
 
-            for condition in combatant.conditions.iter_mut() {
+            let mut conditions = combatant.conditions();
+            for condition in conditions.iter_mut() {
                 match condition.duration_type {
                     ConditionDurationType::Infinite => {}
                     ConditionDurationType::Rounds => {
@@ -1547,11 +1578,13 @@ impl SqliteCombatRepository {
                     });
                 }
             }
+            combatant.set_conditions(conditions);
 
             // Remove condiÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Âµes expiradas
-            combatants[combatants.iter().position(|c| c.id == combatant.id).unwrap()]
-                .conditions
-                .retain(|c| !conditions_to_remove.contains(&c.id));
+            let combatant_idx = combatants.iter().position(|c| c.id == combatant.id).unwrap();
+            let mut conditions = combatants[combatant_idx].conditions();
+            conditions.retain(|c| !conditions_to_remove.contains(&c.id));
+            combatants[combatant_idx].set_conditions(conditions);
         }
 
         let combatants_json = serde_json::to_string(&combatants).map_err(|e| {
@@ -1574,7 +1607,6 @@ impl SqliteCombatRepository {
             expired_conditions,
             triggered_effects,
         })
-    }
     }
 
     /// Captura um snapshot do estado atual da batalha para a pilha de histÃ³rico.
@@ -1865,3 +1897,4 @@ impl SqliteCombatRepository {
             history_size: stack.history_size(),
         })
     }
+}

@@ -13,6 +13,22 @@ use crate::error::AppError;
 use crate::infrastructure::database::DatabasePool;
 use sqlx::Row;
 
+/// DTO para missão vinculada a um local.
+#[derive(Debug, Clone)]
+pub struct LinkedQuestDto {
+    pub id: String,
+    pub title: String,
+    pub status: String,
+}
+
+/// DTO para mapa regional vinculado.
+#[derive(Debug, Clone)]
+pub struct LinkedRegionalMapDto {
+    pub id: String,
+    pub name: String,
+    pub thumbnail_path: Option<String>,
+}
+
 #[derive(Debug, Clone)]
 pub struct SqliteLocationRepository {
     pool: DatabasePool,
@@ -172,7 +188,7 @@ impl LocationRepository for SqliteLocationRepository {
         Ok(locations
             .into_iter()
             .map(|loc| LocationSummary {
-                id: loc.id,
+                id: loc.id.clone(),
                 campaign_id: loc.campaign_id,
                 parent_location_id: loc.parent_location_id,
                 name: loc.name,

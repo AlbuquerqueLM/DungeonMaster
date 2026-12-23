@@ -40,17 +40,4 @@ pub trait NpcRepository: Send + Sync {
     /// Retorna o perfil completo do NPC hidratado (ficha + metadados + lugar +
     /// missões vinculadas + roteiro Q&A).
     async fn find_details_by_id(&self, npc_id: &str) -> Result<Option<NpcDetails>, AppError>;
-
-    /// Extrai o stat block compacto de um NPC a partir do system_data_json.
-    async fn get_stat_block_template(
-        &self,
-        input: GetNpcStatBlockTemplateCommand,
-    ) -> Result<GetNpcStatBlockTemplateResponse, AppError>;
-
-    /// Instancia um ou mais exemplares de um NPC na batalha ativa da campanha,
-    /// rolando PV quando aplicável (ex: Dados de Vida no ADD_2E).
-    async fn spawn_npc_into_active_battle(
-        &self,
-        input: SpawnNpcIntoActiveBattleCommand,
-    ) -> Result<SpawnNpcIntoActiveBattleResponse, AppError>;
 }

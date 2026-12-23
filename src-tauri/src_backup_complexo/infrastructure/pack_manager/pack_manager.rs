@@ -7,8 +7,9 @@
 use crate::domain::pack_manager::{
     DmpackEntityCounts, ExportCampaignDmpackCommand, ExportCampaignDmpackResponse,
     ImportCampaignDmpackCommand, ImportCampaignDmpackResponse, InspectDmpackCommand,
-    InspectDmpackResponse, PackManagerRepository,
+    InspectDmpackResponse,
 };
+use crate::domain::pack_manager::repository::PackManagerRepository;
 use crate::error::AppError;
 use crate::infrastructure::database::DatabasePool;
 use crate::infrastructure::pack_manager::exporter::export_campaign_dmpack as do_export;

@@ -5,10 +5,10 @@
 // via rust-embed, permitindo funcionamento 100% offline.
 // ============================================================================
 
-use crate::domain::live::LiveClientRole;
+use crate::domain::live::{LiveClientRole, TurnMovementBudget};
 use crate::infrastructure::database::live_repository::{
-    broadcast_live_event, broadcast_token_moved, consume_movement, register_live_client,
-    register_ws_sender, reset_turn_movement_budget, send_move_rejected, unregister_live_client,
+    broadcast_live_event, register_live_client,
+    register_ws_sender, unregister_live_client,
     unregister_ws_sender, LiveServerState,
 };
 use axum::{
@@ -427,4 +427,89 @@ async fn handle_websocket(
         );
         tracing::info!(client_id = %client_id, "cliente Live desconectado");
     })
+}
+
+/// Envia mensagem de rejeição de movimento para o cliente via WebSocket unicast.
+fn send_move_rejected(
+    state: &LiveServerState,
+    client_id: &str,
+    message: &str,
+    remaining: f32,
+) {
+    let _ = state
+        .ws_senders
+        .get(client_id)
+        .and_then(|sender| {
+            sender.send(serde_json::json!({
+                "type": "MOVE_REJECTED",
+                "message": message,
+                "remaining": remaining,
+            }))
+        });
+}
+
+/// Inicializa ou redefine o orçamento de movimento para um combatente em uma batalha.
+fn reset_turn_movement_budget(
+    state: &LiveServerState,
+    battle_id: &str,
+    combatant_id: &str,
+    max_movement: f32,
+) {
+    let key = format!("{}:{}", battle_id, combatant_id);
+    state.turn_movement_budgets.insert(
+        key,
+        TurnMovementBudget {
+            battle_id: battle_id.to_string(),
+            combatant_id: combatant_id.to_string(),
+            movement_used_in_turn: 0.0,
+            max_movement_per_turn: max_movement,
+        },
+    );
+}
+
+/// Consome orçamento de movimento de um combatente.
+/// Retorna (movimento_permitido, movimento_restante).
+fn consume_movement(
+    state: &LiveServerState,
+    battle_id: &str,
+    combatant_id: &str,
+    distance: f32,
+) -> (bool, f32) {
+    let key = format!("{}:{}", battle_id, combatant_id);
+    if let Some(mut budget) = state.turn_movement_budgets.get(&key).cloned() {
+        let new_used = budget.movement_used_in_turn + distance;
+        if new_used <= budget.max_movement_per_turn {
+            budget.movement_used_in_turn = new_used;
+            state.turn_movement_budgets.insert(key, budget);
+            (true, budget.max_movement_per_turn - new_used)
+        } else {
+            (
+                false,
+                budget.max_movement_per_turn - budget.movement_used_in_turn,
+            )
+        }
+    } else {
+        (false, 0.0)
+    }
+}
+
+/// Transmite evento de token movido para todos os clientes conectados via broadcast.
+fn broadcast_token_moved(
+    state: &LiveServerState,
+    battle_id: &str,
+    combatant_id: &str,
+    x: f64,
+    y: f64,
+    distance: f32,
+    remaining: f32,
+) {
+    let _ = state.event_tx.send(serde_json::json!({
+        "type": "TOKEN_MOVED",
+        "battle_id": battle_id,
+        "combatant_id": combatant_id,
+        "x": x,
+        "y": y,
+        "distance": distance,
+        "remaining": remaining,
+    }));
 }
