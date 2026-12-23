@@ -5,3 +5,5 @@ export interface SystemInfo {
   available_memory_mb: number;
   tokio_runtime: boolean;
 }
+
+export * from './liveProtocol';

@@ -6,6 +6,7 @@
 import { Badge, Button } from '@shared/components/ui';
 import { RpgIcon } from '@shared/components/icons';
 import { CampaignSummary } from '@core/campaigns';
+import { ExportDmpackButton } from '@modules/pack_manager';
 
 interface CampaignCardProps {
   campaign: CampaignSummary;
@@ -13,6 +14,7 @@ interface CampaignCardProps {
   onSelect: (campaign: CampaignSummary) => void;
   onEdit: (campaign: CampaignSummary) => void;
   onDelete: (campaign: CampaignSummary) => void;
+  onExport: (campaign: CampaignSummary) => void;
 }
 
 const SYSTEM_LABELS: Record<string, string> = {
@@ -27,6 +29,7 @@ export function CampaignCard({
   onSelect,
   onEdit,
   onDelete,
+  onExport,
 }: CampaignCardProps) {
   return (
     <div
@@ -96,6 +99,10 @@ export function CampaignCard({
 
         {/* Ações */}
         <div className="flex justify-end gap-2">
+          <ExportDmpackButton
+            campaignId={campaign.id}
+            campaignName={campaign.name}
+          />
           <Button
             variant="outline"
             size="sm"

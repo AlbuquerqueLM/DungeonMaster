@@ -1,8 +1,12 @@
+/* ============================================================================
+   DungeonMaster — Bridge: Página de Configurações (Passo 39/50)
+   Tela de configurações globais do DungeonMaster.
+   ============================================================================ */
+
+import { GeneralSettingsPage } from './components/GeneralSettingsPage';
+
 export function SettingsPage() {
-  return (
-    <div className="dm-card mx-auto mt-10 max-w-2xl p-6">
-      <h2 className="text-lg font-semibold">Configurações — Em desenvolvimento</h2>
-      <p className="mt-2 text-dm-muted">Configurações gerais da suíte.</p>
-    </div>
-  );
+  return <GeneralSettingsPage />;
 }
+
+export default SettingsPage;

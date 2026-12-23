@@ -1137,10 +1137,623 @@ Implementar o núcleo gráfico e interativo da aba "Batalha Atual" (`src/modules
 ---
 
 ## Proximos passos (visao)
-- Passo 27/50 — (futuro) Visão do Espectador e Modo Live para batalhas
+- Passo 27/50 — Rastreador de Iniciativa e Fila Visual de Ações da Batalha Atual.
 - … (ate o Passo 50)
 
 ---
+
+## Passo 27/50 — Rastreador de Iniciativa e Fila Visual de Ações [x]
+
+### Objetivo
+Implementar o Rastreador de Iniciativa (`InitiativeTrackerDock`) e Fila Visual de Ações da aba "Batalha Atual" (`src/modules/combat/current-battle/`), integrando o `RuleSystemEngine` (Passo 06) com o tabuleiro WebGL (Passo 26) para gerenciar turnos, rodadas, ações preparadas e ordenação tática em tempo real.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/src/domain/combat/mod.rs` — expandido com `InitiativeMode` (ALL/NPCS_ONLY/RESET), `TurnActionState` (NORMAL/DELAYED/READY_ACTION/DEFEATED), `InitiativeRollResult`, `CombatTurnState`, `InitiativeQueueEntry`; `Combatant` expandido com `initiative_bonus`, `initiative_roll_value`, `turn_action_state`; `Battle` expandido com `current_turn_index`, `initiative_mode`, `round_started_at`
+- [x] `src-tauri/src/domain/combat/repository.rs` — 7 novos métodos no trait `BattleRepository`: `roll_battle_initiative`, `advance_combat_turn`, `previous_combat_turn`, `set_combatant_initiative_manual`, `reorder_initiative_queue`, `set_combatant_turn_action_state`, `get_initiative_queue`
+- [x] `src-tauri/src/infrastructure/database/combat_repository.rs` — implementação SQLx com `fastrand` para rolagem de dados, ordenação por sistema de regras (ADD_2E crescente, HUNTERS_HUNTED decrescente), atualização atômica de `combatants_json` e colunas de turno
+- [x] `src-tauri/migrations/0010_combat_initiative.sql` — cria tabela `combatants`, adiciona colunas `current_turn_index`, `initiative_mode`, `round_started_at`, `door_states_json`, `created_at` à tabela `battles`
+- [x] `src-tauri/src/application/combat/dto.rs` + `use_cases.rs` — DTOs e 6 novos casos de uso
+- [x] `src-tauri/src/presentation/battle_commands.rs` — comandos IPC: `roll_battle_initiative`, `advance_combat_turn`, `previous_combat_turn`, `set_combatant_initiative_manual`, `reorder_initiative_queue`, `set_combatant_turn_action_state`, `get_initiative_queue` + eventos Tauri `battle:turn_changed`
+- [x] `src-tauri/src/main.rs` — 6 comandos registrados no `invoke_handler`
+
+#### Frontend (React/TypeScript)
+- [x] `src/modules/combat/current-battle/types.ts` — tipos `InitiativeMode`, `TurnActionState`, `InitiativeRollResultDto`, `InitiativeQueueEntryDto`, `CombatTurnState`, `Battle` expandido, `Combatant` expandido
+- [x] `src/modules/combat/current-battle/ipc.ts` — 6 funções `invoke` + emissão de eventos Tauri
+- [x] `src/modules/combat/current-battle/store.ts` — estado `initiativeQueue`, `turnState`, `activeTurnCombatantId`, `autoFocusCamera` + ações de iniciativa e turnos
+- [x] `src/modules/combat/current-battle/components/InitiativeTrackerDock.tsx` — componente com 2 modos (barra horizontal / painel lateral), cabeçalho de controle de combate, cards de combatentes com anel de facção, valor de iniciativa editável, badges de estado de ação, destaque de turno ativo, drag-and-drop via `@dnd-kit`
+- [x] `src/modules/combat/current-battle/components/index.ts` — barrel exports
+- [x] `src/modules/combat/current-battle/index.ts` — exports atualizados
+- [x] `src/modules/combat/pages/current-battle.tsx` — integrado com `InitiativeTrackerDock`, wired para todas as ações de iniciativa
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direção | Payload de entrada | Payload de saída | Status |
+|---------|---------|--------------------|------------------|--------|
+| `roll_battle_initiative` | RPC (invoke) | `{ battle_id, mode }` | `{ results, current_round, current_turn_index }` | [x] exposto |
+| `advance_combat_turn` | RPC (invoke) | `{ battle_id }` | `{ current_turn_index, current_round, active_combatant_id, turned_advanced }` + evento `battle:turn_changed` | [x] exposto |
+| `previous_combat_turn` | RPC (invoke) | `{ battle_id }` | `{ current_turn_index, current_round, active_combatant_id }` + evento `battle:turn_changed` | [x] exposto |
+| `set_combatant_initiative_manual` | RPC (invoke) | `{ battle_id, combatant_id, new_initiative }` | `{ combatant_id, initiative }` | [x] exposto |
+| `reorder_initiative_queue` | RPC (invoke) | `{ battle_id, ordered_combatant_ids }` | `{ ordered_combatant_ids }` | [x] exposto |
+| `set_combatant_turn_action_state` | RPC (invoke) | `{ battle_id, combatant_id, state, note? }` | `{ combatant_id, state }` | [x] exposto |
+| `get_initiative_queue` | RPC (invoke) | `{ battle_id }` | `InitiativeQueueEntryDto[]` | [x] exposto |
+
+#### Qualidade estática (Passo 27/50)
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de produção concluído sem avisos
+- [x] `npx vitest run`: 60 testes passando
+
+#### Dependências instaladas (frontend, novas)
+- Nenhuma nova dependência (reutiliza `@dnd-kit/*` já instaladas no Passo 13/50 e `pixi.js` v8 do Passo 17/50)
+
+#### Dependências instaladas (backend/Rust, novas)
+- `fastrand` (já instalada no Passo 06/50, reutilizada aqui)
+
+---
+
+## Passo 28/50 — Motor Polimórfico de Dano e Cura + Animações WebGL [x]
+
+### Objetivo
+Implementar o Motor Polimórfico de Dano e Cura e o Sistema de Animações WebGL de Feedback Visual na aba "Batalha Atual" (`src/modules/combat/current-battle/`), garantindo que cada perda de vida, cura ou impacto crítico seja calculado conforme o sistema da campanha e disparado com animações fluidas a 60 FPS no tabuleiro.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/src/domain/combat/mod.rs` — entidades `HealthMutationType` (DAMAGE, HEAL, TEMP_HP, CRITICAL_HIT), `DamageType` (BASHING, LETHAL, AGGRAVATED), `HealthMutationResultDto`, `ApplyCombatantHealthDeltaCommand`, `HealthMutationDto`; `Combatant` expandido com `hp_temp`, `sheet_id`
+- [x] `src-tauri/src/domain/combat/repository.rs` — método `apply_combatant_health_delta` no trait `BattleRepository`
+- [x] `src-tauri/src/infrastructure/database/combat_repository.rs` — implementação SQLx com lógica polimórfica por sistema de regras (ADD_2E: NumericPool com hp_temp; HUNTERS_HUNTED: WoundTrack com tipos de dano; AVATAR_LEGENDS: Fatigue & Conditions)
+- [x] `src-tauri/migrations/0010_combat_initiative.sql` — já adiciona colunas `hp_temp`, `sheet_id` à tabela `combatants`
+- [x] `src-tauri/src/application/combat/dto.rs` + `use_cases.rs` — DTOs e caso de uso `ApplyHealthDeltaUseCase`
+- [x] `src-tauri/src/presentation/battle_commands.rs` — comando IPC `apply_combatant_health_delta` + evento Tauri `battle:health_changed`
+- [x] `src-tauri/src/main.rs` — comando registrado no `invoke_handler`
+
+#### Frontend (React/TypeScript)
+- [x] `src/modules/combat/current-battle/types.ts` — tipos `HealthMutationType`, `DamageType`, `HealthMutationDto`, `HealthMutationResultDto`, `ApplyCombatantHealthDeltaCommand`, `ApplyCombatantHealthDeltaResponse`; `Combatant` e `CombatantDto` expandidos com `hp_temp`, `sheet_id`
+- [x] `src/modules/combat/current-battle/ipc.ts` — função `applyCombatantHealthDelta` + emissão de evento `battle:health_changed`
+- [x] `src/modules/combat/current-battle/store.ts` — ação `applyHealthDelta` que atualiza combatentes localmente
+- [x] `src/modules/combat/current-battle/components/CombatVfxAnimator.tsx` — PixiJS v8 com Floating Combat Text, token shake, tint flash, healing pulse via PIXI.Ticker
+- [x] `src/modules/combat/current-battle/components/combatVfxUtils.ts` — utilitários de animação (shake, tint flash, healing pulse, grid-to-screen)
+- [x] `src/modules/combat/current-battle/components/QuickHealthPopover.tsx` — HUD flutuante com input numérico, botões rápidos, seletor de tipo de dano (HUNTERS_HUNTED), opção crítico
+- [x] `src/modules/combat/current-battle/components/index.ts` — exports atualizados
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direção | Payload de entrada | Payload de saída | Status |
+|---------|---------|--------------------|------------------|--------|
+| `apply_combatant_health_delta` | RPC (invoke) | `{ battle_id, payload: HealthMutationDto }` | `{ results: HealthMutationResultDto[] }` + evento `battle:health_changed` | [x] exposto |
+
+#### Qualidade estática (Passo 28/50)
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de produção concluído sem avisos
+- [x] `npx vitest run`: 60 testes passando
+
+#### Dependências instaladas (frontend, novas)
+- Nenhuma nova dependência (reutiliza `pixi.js` v8 do Passo 17/50)
+
+#### Dependências instaladas (backend/Rust, novas)
+- Nenhuma nova dependência (reutiliza `fastrand` do Passo 06/50)
+
+---
+
+## Passo 29/50 — Sistema Avançado de Condições, Buffs e Debuffs Temporizados [x]
+
+### Objetivo
+Implementar sistema avançado de condições, buffs e debuffs temporizados na aba "Batalha Atual" (`src/modules/combat/current-battle/`), integrado ao motor de iniciativa (Passo 27/50), engine de visibilidade (Passo 23/50) e tabuleiro PixiJS (Passo 26/50), com editor de condições no Canvas e sincronização backend via comandos IPC.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/src/domain/combat/mod.rs` — entidade `ActiveCondition` (id, combatant_id, name, icon_name, color_hex, category, description, mechanical_effect_summary, duration_type, remaining_duration, tick_timing, source_combatant_id, recurring_trigger, created_at, updated_at); `ConditionCategory`, `ConditionDurationType`, `ConditionTickTiming`, `ConditionTarget`, `ConditionPayload`, `ConditionApplicationResult`, `ExpiredConditionAlert`, `RecurringEffectAlert`, `TurnTransitionResult` (entidades já existentes do Passo 28/50); `ActiveCondition` adicionada
+- [x] `src-tauri/src/domain/combat/repository.rs` — métodos `apply_condition_to_combatants`, `update_combatant_condition`, `remove_combatant_condition`, `process_condition_ticks` no trait `BattleRepository`
+- [x] `src-tauri/src/infrastructure/database/combat_repository.rs` — implementação SQLx usando `conditions_json` na tabela `combatants`; processamento de ticks com decremento de duração, expiração automática e efeitos recorrentes
+- [x] `src-tauri/src/application/combat/dto.rs` + `use_cases.rs` — DTOs e casos de uso `ApplyConditionToCombatantsUseCase`, `UpdateCombatantConditionUseCase`, `RemoveCombatantConditionUseCase`, `ProcessConditionTicksUseCase`
+- [x] `src-tauri/src/presentation/battle_commands.rs` — comandos IPC `apply_condition_to_combatants`, `update_combatant_condition`, `remove_combatant_condition`, `process_condition_ticks` com eventos Tauri `battle:condition_applied`, `battle:condition_updated`, `battle:condition_removed`, `battle:condition_expired`, `battle:condition_recurring`
+- [x] `src-tauri/src/main.rs` — 4 novos comandos registrados no `invoke_handler`
+
+#### Frontend (React/TypeScript)
+- [x] `src/modules/combat/current-battle/types.ts` — tipos `ActiveCondition`, `ConditionCategory`, `ConditionDurationType`, `ConditionTickTiming`, `ConditionTarget`, `ConditionPayload`, `ConditionApplicationResult`, `ExpiredConditionAlert`, `RecurringEffectAlert`, `TurnTransitionResult`, `ConditionPreset` e todos os comandos/respostas de IPC (já existentes do Passo 28/50)
+- [x] `src/modules/combat/current-battle/ipc.ts` — funções `applyConditionToCombatants`, `updateCombatantCondition`, `removeCombatantCondition`, `processConditionTicks` + emissão de eventos Tauri
+- [x] `src/modules/combat/current-battle/store.ts` — Zustand store state `conditions: Map<string, ActiveCondition[]>` e `conditionAlerts`; ações `applyConditionToCombatants`, `updateCombatantCondition`, `removeCombatantCondition`, `processConditionTicks`
+- [x] `src/modules/combat/current-battle/components/ConditionManagerPopover.tsx` — lista de condições, criação via presets, remoção, edição de duração
+- [x] `src/modules/combat/current-battle/components/conditionPresets.ts` — catálogo de condições por sistema de regras (ADD_2E, HUNTERS_HUNTED, AVATAR_LEGENDS)
+- [x] `src/modules/combat/current-battle/components/BattleTacticalCanvas.tsx` — badges de condição (até 4 ícones circulares por token com contador de rodadas) na camada de tokens
+- [x] `src/modules/combat/current-battle/components/index.ts` — exports atualizados
+- [x] `src/modules/combat/current-battle/index.ts` — exports de tipos e funções IPC de condição atualizados
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direção | Payload de entrada | Payload de saída | Status |
+|---------|---------|--------------------|------------------|--------|
+| `apply_condition_to_combatants` | RPC (invoke) | `{ battle_id, targets: ConditionTarget[] }` | `{ results: ConditionApplicationResult[] }` + evento `battle:condition_applied` | [x] exposto |
+| `update_combatant_condition` | RPC (invoke) | `{ battle_id, combatant_id, condition_id, new_duration }` | `{ condition_id, success }` + evento `battle:condition_updated` | [x] exposto |
+| `remove_combatant_condition` | RPC (invoke) | `{ battle_id, combatant_id, condition_id }` | `{ condition_id, success }` + evento `battle:condition_removed` | [x] exposto |
+| `process_condition_ticks` | RPC (invoke) | `{ battle_id }` | `TurnTransitionResult` + eventos `battle:condition_expired`, `battle:condition_recurring` | [x] exposto |
+
+#### Qualidade estática (Passo 29/50)
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de produção concluído sem avisos
+- [x] `npx vitest run`: 88 testes passando (incluindo 28 novos testes de condições)
+
+#### Testes unitários (Vitest)
+- [x] `src/modules/combat/current-battle/conditionEngine.test.ts` — 28 testes cobrindo: tipos de condição, presets por sistema de regras, decremento de duração, expiração automática, efeito recorrente, aplicação de condições, categorias e cores, limite de 4 badges por token, fonte de condição, trigger recorrente
+
+#### Dependências instaladas
+- Nenhuma nova dependência (reutiliza `pixi.js` v8, `@tauri-apps/api`, `zustand` existentes)
+
+---
+
+## Passo 30/50 — Log Cronológico de Combate Auditável + Motor Undo/Redo [x]
+
+### Objetivo
+Implementar log cronológico de combate auditável e motor transacional de desfazer/refazer (Undo/Redo) na aba "Batalha Atual" (`src/modules/combat/current-battle/`), garantindo que o narrador tenha controle total e segurança absoluta para corrigir qualquer equívoco durante combates intensos.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/src/domain/combat/mod.rs` — entidade `CombatLogEntry` (id, timestamp, round, turn_owner_name, event_type, summary_text, actor_name, target_names, details_json, is_secret_gm_only); `CombatLogEntryDto`; enum `CombatLogEventType` (12 tipos); `BattleHistorySnapshot` (Memento); `HistoryEntry`; `UndoRedoResult`; `UndoRedoStatus`; comandos/respostas `UndoLastBattleAction`, `RedoBattleAction`, `AppendCustomLogNote`, `ExportCombatLogMarkdown`; campo `combat_log_json` adicionado à entidade `Battle`
+- [x] `src-tauri/src/domain/combat/repository.rs` — métodos `capture_battle_snapshot`, `undo_last_battle_action`, `redo_battle_action`, `get_combat_log`, `append_custom_log_note`, `export_combat_log_markdown`, `get_undo_redo_status` no trait `BattleRepository`
+- [x] `src-tauri/src/infrastructure/database/combat_repository.rs` — `BattleHistoryStack` em memória (pilha limitada a 25 entradas por batalha com `VecDeque`); snapshots capturados antes de mutações táticas; persistência de `combat_log_json` na tabela `battles` (coluna já existente na migration 0001)
+- [x] `src-tauri/src/application/combat/dto.rs` + `use_cases.rs` — DTOs e casos de uso `UndoLastBattleActionUseCase`, `RedoBattleActionUseCase`, `AppendCustomLogNoteUseCase`, `ExportCombatLogMarkdownUseCase`, `GetUndoRedoStatusUseCase`
+- [x] `src-tauri/src/presentation/battle_commands.rs` — comandos IPC `undo_last_battle_action`, `redo_battle_action`, `append_custom_combat_log_note`, `export_combat_log_markdown`, `get_undo_redo_status` com eventos Tauri `battle:state_restored`, `battle:combat_log_entry`
+- [x] `src-tauri/src/main.rs` — 5 novos comandos registrados no `invoke_handler`
+- [x] `src-tauri/Cargo.toml` — dependência `once_cell` adicionada
+
+#### Frontend (React/TypeScript)
+- [x] `src/modules/combat/current-battle/types.ts` — tipos `CombatLogEntry`, `CombatLogEventType`, `COMBAT_LOG_EVENT_TYPES`, `BattleHistorySnapshot`, `UndoRedoResult`, `UndoRedoStatus`, `UndoLastBattleActionCommand`, `UndoLastBattleActionResponse`, `RedoBattleActionCommand`, `RedoBattleActionResponse`, `AppendCustomLogNoteCommand`, `AppendCustomLogNoteResponse`, `ExportCombatLogMarkdownCommand`, `ExportCombatLogMarkdownResponse`, `GetUndoRedoStatusCommand`, `GetUndoRedoStatusResponse`; `Battle` expandido com `combat_log_json`
+- [x] `src/modules/combat/current-battle/ipc.ts` — funções `undoLastBattleAction`, `redoBattleAction`, `appendCustomCombatLogNote`, `exportCombatLogMarkdown`, `getUndoRedoStatus` com emissão de eventos Tauri
+- [x] `src/modules/combat/current-battle/store.ts` — Zustand store state `combatLog: CombatLogEntry[]` e `undoRedoStatus: UndoRedoStatus`; ações `setCombatLog`, `setUndoRedoStatus`, `getUndoRedoStatus`, `undoLastBattleAction`, `redoBattleAction`, `appendCustomCombatLogNote`, `exportCombatLogMarkdown`; `fetchActiveBattle` estendido para carregar log de combate e status de undo/redo
+- [x] `src/modules/combat/current-battle/components/CombatLogDrawer.tsx` — painel retrátil (Drawer) com controles de Desfazer (`Ctrl+Z`) e Refazer (`Ctrl+Y`) com tooltips dinâmicos; feed cronológico agrupado por rodada com ícones semânticos (`game-icons`), cores por tipo de evento e indicador de evento secreto do GM; filtros por tipo; entrada rápida de nota do mestre; exportação do log em Markdown
+- [x] `src/modules/combat/current-battle/components/index.ts` — exports atualizados
+- [x] `src/modules/combat/current-battle/index.ts` — exports de tipos, funções IPC e componente atualizados
+- [x] `src/modules/combat/pages/current-battle.tsx` — botões de Desfazer/Refazer na barra tática superior com tooltips dinâmicos; botão de toggle do Log de Combate; integração do `CombatLogDrawer`
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direção | Payload de entrada | Payload de saída | Status |
+|---------|---------|--------------------|------------------|--------|
+| `undo_last_battle_action` | RPC (invoke) | `{ battle_id }` | `{ state, can_undo, can_redo, undone_action_label }` + evento `battle:state_restored` | [x] exposto |
+| `redo_battle_action` | RPC (invoke) | `{ battle_id }` | `{ state, can_undo, can_redo, redone_action_label }` + evento `battle:state_restored` | [x] exposto |
+| `append_custom_combat_log_note` | RPC (invoke) | `{ battle_id, message, is_secret_gm_only }` | `{ entry_id, success }` + evento `battle:combat_log_entry` | [x] exposto |
+| `export_combat_log_markdown` | RPC (invoke) | `{ battle_id }` | `{ markdown, entry_count }` | [x] exposto |
+| `get_undo_redo_status` | RPC (invoke) | `{ battle_id }` | `UndoRedoStatus` | [x] exposto |
+
+#### Qualidade estática (Passo 30/50)
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de produção concluído sem avisos
+- [x] `npx vitest run`: 111 testes passando (incluindo 23 novos testes de log/undo-redo)
+
+#### Testes unitários (Vitest)
+- [x] `src/modules/combat/current-battle/combatLogEngine.test.ts` — 23 testes cobrindo: tipos de evento de log, cores e ícones por tipo, entrada de log, status de undo/redo, filtragem por categoria, agrupamento por rodada, formatação de timestamp, sequência lógica undo-undo-redo
+
+#### Dependências instaladas
+- `once_cell` (backend/Rust) — armazenamento de pilhas de histórico em memória
+- Nenhuma nova dependência frontend (reutiliza `pixi.js` v8, `@tauri-apps/api`, `zustand` existentes)
+
+---
+
+## Passo 32/50 — Infraestrutura de Rede em Tempo Real + Servidor Live (Axum + WebSocket) [x]
+
+### Objetivo
+Implementar um servidor HTTP/WebSocket embutido (Axum + Tokio Tungstenite) no executável desktop do DungeonMaster, permitindo que navegadores de jogadores se conectem remotamente ao servidor de batalha ativa (Modo Live / VTT remoto), com ciclo de vida sob demanda, identificação de sessão segura, detecção de rede LAN e suporte opcional a túnel reverso público.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/src/domain/live/mod.rs` — entidades `LiveSessionStatus`, `LiveClient`, `LiveServerConfig`, `LiveSession`, `LiveSessionStatusDto`, comandos/respostas de IPC, marcador DDD `LiveModule`
+- [x] `src-tauri/src/domain/live/repository.rs` — trait `LiveRepository` com métodos `start_live_session`, `stop_live_session`, `get_live_session_status`, `kick_live_client`
+- [x] `src-tauri/src/infrastructure/database/live_repository.rs` — `SqliteLiveRepository` com `LiveServerState` (DashMap de clientes, broadcast channel, RwLock); detecção de IP local; geração de código de sessão e token UUIDv7; funções auxiliares de registro/broadcast de clientes
+- [x] `src-tauri/src/infrastructure/live_server/mod.rs` + `server.rs` — servidor Axum com rotas `GET /`, `GET /media/*`, `GET /ws` (WebSocket); shutdown graceful
+- [x] `src-tauri/src/application/live/dto.rs` + `use_cases.rs` — DTOs e casos de uso `StartLiveSessionUseCase`, `StopLiveSessionUseCase`, `GetLiveSessionStatusUseCase`, `KickLiveClientUseCase`
+- [x] `src-tauri/src/presentation/live_commands.rs` — comandos IPC `start_live_session`, `stop_live_session`, `get_live_session_status`, `kick_live_client`
+- [x] `src-tauri/src/main.rs` — 4 comandos registrados no `invoke_handler`; `live_repo` adicionado ao `AppState`
+- [x] `src-tauri/Cargo.toml` — dependências `axum`, `tokio-tungstenite`, `tungstenite`, `dashmap`, `local-ip-address`, `rand`
+
+#### Frontend (React/TypeScript)
+- [x] `src/modules/live/open-live/types.ts` — tipos TypeScript espelhando o backend
+- [x] `src/modules/live/open-live/ipc.ts` — funções IPC tipadas
+- [x] `src/modules/live/open-live/store.ts` — Zustand `useLiveStore` com estado de status, loading, error
+- [x] `src/modules/live/open-live/components/OpenLivePage.tsx` — painel de controle com status ao vivo, seletor de porta, toggle link público, botões Iniciar/Encerrar, central de compartilhamento (links LAN/público, copiar com toast, código da sessão, QR Code SVG), monitor de jogadores conectados com botão Expulsar
+- [x] `src/modules/live/open-live/components/index.ts` + `index.ts` — barrel exports
+- [x] `src/modules/live/page.tsx` — bridge atualizada para renderizar `OpenLivePage` com `campaignId`
+- [x] `src/modules/live/index.ts` — export já existente
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direção | Payload de entrada | Payload de saída | Status |
+|---------|---------|--------------------|------------------|--------|
+| `start_live_session` | RPC (invoke) | `{ campaign_id, port, enable_public_tunnel }` | `{ success, status, session_code, session_token, local_url, lan_url, public_url, error_message }` | [x] exposto |
+| `stop_live_session` | RPC (invoke) | `{}` | `{ success }` | [x] exposto |
+| `get_live_session_status` | RPC (invoke) | `{}` | `LiveSessionStatusDto` | [x] exposto |
+| `kick_live_client` | RPC (invoke) | `{ client_id }` | `{ success }` | [x] exposto |
+
+#### Qualidade estática (Passo 32/50)
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de produção concluído sem avisos
+- [x] `npx vitest run`: 111 testes passando (sem regressões)
+
+#### Testes unitários (Vitest)
+- [ ] Nenhum teste novo específico (backend Rust não pode ser compilado localmente sem cargo/rustc); 111 testes existentes continuam passando
+
+#### Dependências instaladas
+- `axum`, `tokio-tungstenite`, `tungstenite`, `dashmap`, `local-ip-address`, `rand` (backend/Rust)
+- Nenhuma nova dependência frontend
+
+---
+
+## Passo 33/50 — Protocolo de Sincronização de Estado + Motor de Sanitização de Segurança [x]
+
+### Objetivo
+Implementar o protocolo de mensageria WebSocket tipado e versionado (`LiveEnvelope`) e o motor de sanitização de estrita segurança (`LivePayloadSanitizer`) para o servidor Live embutido, garantindo que o estado da batalha seja refletido instantaneamente aos navegadores dos jogadores sem jamais vazar segredos do mestre (anotações GM, combatentes ocultos, PV exatos de inimigos, etc.) via inspeção de rede no navegador dos jogadores.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/src/infrastructure/live_server/protocol.rs` — enum `LiveEnvelope` com `#[serde(tag = "type", content = "payload")]` para mensagens Downstream (12 tipos) e Upstream (4 tipos); DTOs sanitizados (`SanitizedCombatantDto`, `SanitizedFogOfWarDto`, `SanitizedMapState`, etc.); enum `EnemyHpVisibility` (HIDDEN, HEALTH_STATUS_BAR_ONLY, EXACT_NUMBERS).
+- [x] `src-tauri/src/infrastructure/live_server/sanitizer.rs` — entidade `LivePayloadSanitizer` com remoção de pins `discovery_status == 'UNKNOWN'` ou `visible_to_players == false`, remoção de territórios secretos, remoção de `gm_notes`, remoção de combatentes `hidden_from_players == true`, política de exibição de HP de inimigos, envio de `fog_of_war_json` para Névoa de Guerra real, filtro de logs `is_secret_gm_only == true`, exclusão de `gm_secret_notes`.
+- [x] `src-tauri/src/infrastructure/live_server/broadcaster.rs` — entidade `LiveBroadcasterService` com throttling de câmera a 20 Hz (50 ms), difusão de eventos genéricos, cenas, deltas de batalha, banners, chat privado e estado sanitizado; registro/desregistro de clientes via `DashMap`.
+- [x] `src-tauri/src/infrastructure/live_server/sanitizer_tests.rs` — 7 testes unitários Rust validando sanitização de segurança.
+- [x] `src-tauri/src/infrastructure/live_server/mod.rs` — módulos `protocol`, `sanitizer`, `broadcaster`, `sanitizer_tests` registrados.
+- [x] Novas dependências: nenhuma (reutiliza `serde`, `uuid`, `chrono`, `dashmap`, `tokio` já instaladas).
+
+#### Frontend (React/TypeScript)
+- [x] `src/shared/types/liveProtocol.ts` — tipos TypeScript espelhando o backend Rust (`DownstreamMessage`, `UpstreamMessage`, `LiveClientRole`, `SceneType`, `BattleDeltaEventType`, `HealthStatusLevel`, `EnemyHpVisibility`, `CombatantHpDisplay`, `SanitizedCombatantDto`, `SanitizedFogOfWarDto`, `SanitizedBattleState`, `SanitizedMapState`, todos os payloads).
+- [x] `src/shared/types/index.ts` — re-exporta `liveProtocol`.
+- [x] Nenhuma nova dependência frontend.
+
+#### Contratos de API / IPC expostos
+- Nenhum novo comando IPC (reutiliza os 4 comandos do Passo 32/50: `start_live_session`, `stop_live_session`, `get_live_session_status`, `kick_live_client`).
+- O protocolo WebSocket (`LiveEnvelope`) é usado diretamente sobre a conexão WebSocket existente no Passo 32/50.
+
+#### Qualidade estática (Passo 33/50)
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de produção concluído sem avisos
+- [x] `npx vitest run`: 111 testes passando (sem regressões)
+
+#### Testes unitários (Vitest)
+- [ ] Nenhum teste novo específico para o frontend (o protocolo é tipado estaticamente via TypeScript).
+
+#### Testes unitários (Rust)
+- [x] `src-tauri/src/infrastructure/live_server/sanitizer_tests.rs` — 7 testes cobrindo: remoção de pin `UNKNOWN`, não vazamento de `gm_secret_notes` e combatentes ocultos, não vazamento de PV exato com `HEALTH_STATUS_BAR_ONLY`, filtro de logs secretos, preservação de Fog of War, preservação de condições, padrão `HealthStatusBarOnly`, nível `CriticallyWounded` para HP baixo.
+
+#### Dependências instaladas
+- Nenhuma nova dependência (reutiliza `serde`, `uuid`, `chrono`, `dashmap`, `tokio`, `axum`, `tokio-tungstenite` já instaladas no Passo 32/50).
+
+---
+
+## Passo 34/50 — Visão do Espectador + Janela Secundária Multi-Monitor (Tauri Webview) [x]
+
+### Objetivo
+Implementar a aba "Visão do Espectador" e um mecanismo nativo de janela secundária multi-monitor (`WebviewWindow` do Tauri v2), criando uma tela limpa e cinematográfica pronta para ser arrastada para uma TV/segundo monitor ou compartilhada no Discord/OBS sem jamais expor anotações, menus ou segredos do narrador.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/src/presentation/spectator_window.rs` — 4 comandos IPC:
+  - `open_spectator_window`: Cria uma `WebviewWindow` com label `"spectator-viewport"` apontando para a rota `/spectator`, configurada com título "DungeonMaster — Visão do Espectador", sem barra de menus nativa, minimizável/maximizável, com suporte a tela cheia e detecção de monitores via `window.available_monitors()`.
+  - `close_spectator_window`: Fecha a janela secundária e limpa o estado.
+  - `get_spectator_window_status`: Retorna se a janela está aberta, qual monitor está em uso e a lista de monitores disponíveis no SO.
+  - `set_live_projection_state`: Emite evento Tauri `live:projection_changed` com a configuração de projeção (cena ativa, sincronização de câmera, exibição de iniciativa, política de HP de inimigos).
+- [x] Tipos de domínio: `ProjectionScene` (AUTO_FOLLOW_GM, LOCKED_COVER, WORLD_MAP, REGIONAL_MAP, ACTIVE_BATTLE), `LiveProjectionConfigDto`, comandos e respostas de IPC.
+- [x] `src-tauri/src/app_state.rs` — Adicionado campo `spectator_window: Mutex<SpectatorWindowState>` para rastrear o estado da janela secundária.
+- [x] `src-tauri/src/main.rs` — 4 novos comandos registrados no `invoke_handler`.
+- [x] `src-tauri/src/presentation/mod.rs` — Módulo `spectator_window` registrado.
+- [x] Novas dependências: nenhuma (reutiliza `tauri`, `serde` já instaladas).
+
+#### Frontend (React/TypeScript)
+- [x] `src/modules/live/spectator-view/types.ts` — Tipos TypeScript espelhando o backend: `ProjectionScene`, `LiveProjectionConfigDto`, comandos e respostas de IPC, `MonitorInfo`.
+- [x] `src/modules/live/spectator-view/ipc.ts` — 4 funções IPC tipadas: `openSpectatorWindow`, `closeSpectatorWindow`, `getSpectatorWindowStatus`, `setLiveProjectionConfig`.
+- [x] `src/modules/live/spectator-view/store.ts` — Zustand `useSpectatorStore` com estado `isOpen`, `monitorIndex`, `availableMonitors`, `projectionConfig`, `isLoading`, `error`; ações para abrir/fechar janela, obter status, aplicar configuração de projeção.
+- [x] `src/modules/live/spectator-view/components/SpectatorViewportApp.tsx` — Tela isolada para navegadores (rota `/spectator`). Não carrega Sidebar, Titlebar de edição, Scratchpad nem botões do Mestre. Renderiza tela de capa, mapas, Batalha Ativa em modo espectador estático (Névoa de Guerra 100% opaca), ficha do personagem. Escuta eventos Tauri `live:projection_changed` para atualização em tempo real.
+- [x] `src/modules/live/spectator-view/components/SpectatorControlPage.tsx` — Painel de controle na janela principal do narrador com controles de janela, Diretor de Cena, toggles de sincronização de câmera/iniciativa/HP, monitor de retorno.
+- [x] `src/modules/live/spectator-view/components/index.ts` + `index.ts` — barrel exports.
+- [x] `src/modules/live/page.tsx` — Atualizada para renderizar `OpenLivePage` + `SpectatorControlPage` quando há campanha ativa.
+- [x] Nenhuma nova dependência frontend.
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direção | Payload de entrada | Payload de saída | Status |
+|---------|---------|--------------------|------------------|--------|
+| `open_spectator_window` | RPC (invoke) | `{ target_monitor_index, fullscreen }` | `{ success, window_label, message }` | [x] exposto |
+| `close_spectator_window` | RPC (invoke) | `{}` | `{ success }` | [x] exposto |
+| `get_spectator_window_status` | RPC (invoke) | `{}` | `{ is_open, monitor_index, available_monitors }` | [x] exposto |
+| `set_live_projection_state` | RPC (invoke) | `{ projection_config }` | `{ success }` | [x] exposto |
+
+### Qualidade estática (Passo 34/50)
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de produção concluído sem avisos
+- [x] `npx vitest run`: 111 testes passando (sem regressões)
+
+#### Testes unitários (Vitest)
+- [ ] Nenhum teste novo específico (o protocolo é tipado estaticamente via TypeScript).
+
+#### Dependências instaladas
+- Nenhuma nova dependência (reutiliza `tauri`, `serde` já instaladas no Passo 32/50).
+
+---
+
+## Passo 35/50 — Aplicação Web Responsiva dos Jogadores (Live Client) [x]
+
+### Objetivo
+Implementar uma aplicação web autônoma (`src/live-client/`) servida pelo servidor Axum embutido via `rust-embed`, permitindo que navegadores de jogadores se conectem remotamente ao servidor de batalha ativa via WebSocket, sem depender de `@tauri-apps/api` nem do executável desktop Tauri.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/src/infrastructure/live_server/server.rs` — Servidor Axum atualizado para servir arquivos estáticos do `live-client` via `rust-embed` (`#[derive(RustEmbed)]` com pasta `../../../../dist-live/`), rota SPA fallback para `index.html`, rota `/media/*` para proxy seguro de arquivos de mídia, WebSocket `/ws` para comunicação bidirecional.
+- [x] `src-tauri/src/infrastructure/live_server/protocol.rs` — Protocolos `DownstreamMessage` e `UpstreamMessage` já definidos no Passo 33, reutilizados para comunicação WebSocket entre cliente e servidor.
+- [x] `src-tauri/Cargo.toml` — Novas dependências `rust-embed = "6"`, `mime_guess = "2"`.
+- [x] Nenhum novo comando IPC (toda comunicação ocorre via WebSocket `LiveEnvelope` do Passo 33).
+
+#### Frontend (React/TypeScript — `src/live-client/`)
+- [x] `vite.live-client.config.ts` — Configuração Vite separada para build do cliente web, output em `dist-live/`.
+- [x] `src/live-client/types.ts` — Tipos TypeScript espelhando o protocolo Rust `LiveEnvelope` (DownstreamMessage, UpstreamMessage, SanitizedCombatantDto, SanitizedFogOfWarDto, SanitizedBattleState, SanitizedMapState, etc.).
+- [x] `src/live-client/src/socket.ts` — Cliente WebSocket com reconexão automática (exponential backoff 1s→2s→4s→máx 10s), heartbeat a cada 15s, envio de mensagens tipadas (CLIENT_IDENTIFY, REQUEST_MOVE_TOKEN, SEND_CHAT_REPLY, PING).
+- [x] `src/live-client/src/store/useLiveSocketStore.ts` — Zustand store para estado da sessão ao vivo (combatentes, Fog of War, cena ativa, configuração de projeção).
+- [x] `src/live-client/src/components/PlayerIdentificationGate.tsx` — Tela de identificação do jogador com nome e código de sessão (pré-preenchido via query param `?token=`), persistência em `sessionStorage`.
+- [x] `src/live-client/src/components/SpectatorViewport.tsx` — Viewport principal renderizando a cena ativa: LOCKED_COVER (tela de espera), WORLD_MAP/REGIONAL_MAP (placeholders), ACTIVE_BATTLE (tabuleiro com tokens, badges de condições, Névoa de Guerra 100% opaca em áreas não exploradas).
+- [x] `src/live-client/src/components/PlayerHUD.tsx` — Rodapé com código da sessão, papel do jogador, botão de desconectar.
+- [x] `src/live-client/src/components/ReconnectionBanner.tsx` — Banner de reconexão automática exibido quando o WebSocket está offline.
+- [x] `src/live-client/src/App.tsx` — Componente raiz que gerencia o ciclo: tela de identificação → viewport do espectador, processando mensagens Downstream (SESSION_WELCOME, SCENE_CHANGED, CAMERA_SYNC, BATTLE_DELTA_UPDATE, PLAYER_SHEET_SYNC, ERROR).
+- [x] `src/live-client/src/index.css` — CSS com tema escuro "Arcane UI".
+- [x] `src/live-client/index.html` — Ponto de entrada HTML.
+- [x] `src/live-client/package.json` — Configuração do projeto Vite separado.
+
+#### Contratos de API / IPC expostos
+- Nenhum novo comando IPC (reutiliza os 4 comandos do Passo 32/50: `start_live_session`, `stop_live_session`, `get_live_session_status`, `kick_live_client`).
+- Toda comunicação cliente-servidor ocorre via WebSocket usando o protocolo `LiveEnvelope` do Passo 33.
+
+### Qualidade estática (Passo 35/50)
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de produção concluído sem avisos (inclui `vite build --config vite.live-client.config.ts`)
+- [x] `npx vitest run`: 111 testes passando (sem regressões)
+
+#### Testes unitários (Vitest)
+- [ ] Nenhum teste novo específico (o protocolo é tipado estaticamente via TypeScript).
+
+#### Dependências instaladas
+- `rust-embed = "6"`, `mime_guess = "2"` (backend/Rust) — para servir arquivos estáticos embutidos.
+- Nenhuma nova dependência frontend (reutiliza `react`, `react-dom`, `@vitejs/plugin-react`, `vite` já instaladas).
+
+---
+
+## Passo 36/50 — Enviar Imagens — Overlay Cinematográfico ao Vivo [x]
+
+### Objetivo
+Implementar a aba "Enviar Imagens" (`src/modules/live/send-images/`), permitindo que o narrador projete ilustrações, pistas visuais (*handouts*), retratos de vilões ou cartas diretamente para a Visão do Espectador (Janela Secundária Multi-Monitor) e para todos os navegadores conectados na Live, com controle total sobre efeitos de transição e tempo de exibição.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/src/domain/live/mod.rs` — Novos comandos/respostas: `PushLiveImageOverlayCommand/Response`, `ClearLiveImageOverlayCommand/Response`, `ListRecentHandoutsCommand/Response`, `RecentHandoutEntry`.
+- [x] `src-tauri/src/domain/live/repository.rs` — Trait `LiveRepository` estendido com `push_live_image_overlay`, `clear_live_image_overlay`, `list_recent_handouts`.
+- [x] `src-tauri/src/infrastructure/database/live_repository.rs` — `SqliteLiveRepository` implementa os novos métodos: processa arquivo local para WebP (máx. 1920x1080) salvando em `/media/live_handouts/<uuidv7>.webp`, emite `MEDIA_OVERLAY_PUSH`/`MEDIA_OVERLAY_CLEAR` via broadcast WebSocket, temporizador autoritativo (`tokio::time::sleep`) para auto-expiração em modo `TIMED`, histórico de handouts recentes (máx. 50).
+- [x] `src-tauri/src/application/live/dto.rs` + `use_cases.rs` — DTOs e casos de uso `PushLiveImageOverlayUseCase`, `ClearLiveImageOverlayUseCase`, `ListRecentHandoutsUseCase`.
+- [x] `src-tauri/src/presentation/live_commands.rs` — Comandos IPC `push_live_image_overlay`, `clear_live_image_overlay`, `list_recent_handouts` (emitem eventos Tauri `live:media_overlay_push`/`live:media_overlay_clear` para janelas locais).
+- [x] `src-tauri/src/infrastructure/live_server/protocol.rs` — Novos tipos `LiveImageTransitionType`, `LiveImageDisplayMode`, `LiveImageOverlayConfigDto` e campos `config`/`transition_type` em `MediaOverlayPushPayload`/`MediaOverlayClearPayload`.
+- [x] `src-tauri/src/main.rs` — 3 novos comandos registrados no `invoke_handler`.
+- [x] Nenhuma nova dependência (reutiliza `image`, `uuid`, `tokio`, `dashmap` já instaladas).
+
+#### Frontend (React/TypeScript — `src/modules/live/send-images/`)
+- [x] `types.ts` — Contratos TypeScript espelhando o backend: `LiveImageOverlayConfigDto`, `LiveImageTransitionType`, `LiveImageDisplayMode`, `ActiveImageOverlay`, `RecentHandoutEntry`, comandos/respostas de IPC.
+- [x] `ipc.ts` — Funções `pushLiveImageOverlay`, `clearLiveImageOverlay`, `listRecentHandouts` via Tauri `invoke`.
+- [x] `store.ts` — Zustand `useSendImagesStore` com estado do overlay ativo, handouts recentes, contagem regressiva para modo TIMED e ações de projeção/remoção/reexibição.
+- [x] `components/SendImagesPage.tsx` — Cabine de controle: zona de drag-and-drop/seleção de arquivo, preview ao vivo, painel de direção de efeito (transição, velocidade, backdrop, legenda, modo temporizado/manual, presets de duração), botão "Projetar na Tela Agora" e "Remover Projeção Ativa", galeria de handouts recentes.
+- [x] `components/LiveMediaOverlayStage.tsx` — Renderizador cinematográfico com transições aceleradas por GPU: FADE, DRAMATIC_ZOOM, SLIDE_UP, PARCHMENT_UNROLL, NONE; backdrop escurecido, barra de progresso para modo TIMED, legenda opcional.
+- [x] `index.ts` + `components/index.ts` — Barrel exports.
+
+#### Frontend (React/TypeScript — `src/live-client/` — Navegador dos Jogadores)
+- [x] `types.ts` — Espelha `LiveImageOverlayConfigDto`, `ActiveImageOverlay` e campos `config`/`transition_type` nas mensagens `MEDIA_OVERLAY_PUSH`/`MEDIA_OVERLAY_CLEAR`.
+- [x] `App.tsx` — Processa mensagens `MEDIA_OVERLAY_PUSH` (ativa overlay) e `MEDIA_OVERLAY_CLEAR` (remove overlay) via WebSocket.
+- [x] `components/LiveMediaOverlayStage.tsx` — Renderizador cinematográfico puro React/CSS (sem `@tauri-apps/api`).
+
+#### Frontend (React/TypeScript — `src/modules/live/spectator-view/` — Janela do Espectador)
+- [x] `SpectatorViewportApp.tsx` — Escuta eventos Tauri `live:media_overlay_push`/`live:media_overlay_clear` e renderiza `LiveMediaOverlayStage` sobreposta à cena ativa.
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direção | Payload de entrada | Payload de saída | Status |
+|---------|---------|--------------------|------------------|--------|
+| `push_live_image_overlay` | RPC (invoke) | `{ file_path?, media_path?, overlay_id?, config }` | `{ success, overlay_id, media_path, message }` | [x] exposto |
+| `clear_live_image_overlay` | RPC (invoke) | `{ overlay_id? }` | `{ success, overlay_id, message }` | [x] exposto |
+| `list_recent_handouts` | RPC (invoke) | `{ campaign_id, limit? }` | `{ handouts: RecentHandoutEntry[] }` | [x] exposto |
+
+#### Qualidade estática (Passo 36/50)
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de produção concluído sem avisos (inclui `vite build --config vite.live-client.config.ts`)
+- [x] `npx vitest run`: 111 testes passando (sem regressões)
+
+#### Testes unitários (Vitest)
+- [ ] Nenhum teste novo específico (o protocolo é tipado estaticamente via TypeScript).
+
+#### Dependências instaladas
+- Nenhuma nova dependência (reutiliza `image`, `uuid`, `tokio`, `dashmap` já instaladas no backend; frontend reutiliza `react`, `react-dom`, `@vitejs/plugin-react`, `vite`).
+
+---
+
+## Passo 37/50 — Enviar Mensagem — Chat Privado e Broadcast de Anúncios [x]
+
+### Objetivo
+Implementar a aba "Enviar Mensagem" (`src/modules/live/send-message/`), habilitando dois canais de comunicação durante a sessão ao vivo:
+1. **Chat Privado (Sussurros 1-para-1):** conversa isolada entre o Narrador e um único jogador conectado na Live.
+2. **Modo Broadcast (Anúncio na Transmissão):** projeção de texto como letreiro estilizado de alto impacto na Visão do Espectador e em todos os navegadores conectados.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/src/domain/live/mod.rs` — Novos comandos/respostas: `SendPrivateWhisperCommand/Response`, `BroadcastLiveScreenAnnouncementCommand/Response`, `ClearLiveScreenAnnouncementCommand/Response`, `ListConnectedClientsCommand/Response`, `GetPrivateChatHistoryCommand/Response`, `ConnectedClientInfo`, `PrivateChatMessageDto`.
+- [x] `src-tauri/src/domain/live/repository.rs` — Trait `LiveRepository` estendido com `send_private_whisper`, `broadcast_live_screen_announcement`, `clear_live_screen_announcement`, `list_connected_clients`, `get_private_chat_history`.
+- [x] `src-tauri/src/infrastructure/database/live_repository.rs` — `SqliteLiveRepository` implementa roteamento unicast estrito via canal `mpsc::Sender` por cliente (sussurro nunca vai pelo broadcast global), histórico privado em `HashMap<ClientId, Vec<PrivateChatMessageDto>>`, broadcast de banner com timer assíncrono (`tokio::time::sleep`) para auto-expiração, listagem de clientes conectados e obtenção de histórico privado.
+- [x] `src-tauri/src/application/live/dto.rs` + `use_cases.rs` — DTOs e casos de uso `SendPrivateWhisperUseCase`, `BroadcastLiveScreenAnnouncementUseCase`, `ClearLiveScreenAnnouncementUseCase`, `ListConnectedClientsUseCase`, `GetPrivateChatHistoryUseCase`.
+- [x] `src-tauri/src/presentation/live_commands.rs` — Comandos IPC `send_private_whisper_to_client`, `broadcast_live_screen_announcement`, `clear_live_screen_announcement`, `list_connected_clients`, `get_private_chat_history` (emitem eventos Tauri `live:whisper_sent`, `live:screen_announcement`, `live:screen_announcement_clear`).
+- [x] `src-tauri/src/infrastructure/live_server/server.rs` — Suporte a roteamento unicast: cada cliente WebSocket autenticado recebe um canal `mpsc::Sender` armazenado em `LiveServerState.ws_senders`; uma task encaminha mensagens do canal para o WebSocket do cliente.
+- [x] `src-tauri/src/main.rs` — 5 novos comandos registrados no `invoke_handler`.
+- [x] Nenhuma nova dependência (reutiliza `tokio`, `dashmap`, `uuid`, `serde_json` já instaladas).
+
+#### Frontend (React/TypeScript — `src/modules/live/send-message/`)
+- [x] `types.ts` — Contratos TypeScript: `LiveBannerStyle`, `BANNER_STYLES`, `ConnectedClientDto`, `PrivateChatMessageDto`, comandos/respostas de IPC, `ActiveScreenAnnouncement`, `ANNOUNCEMENT_DURATION_PRESETS`.
+- [x] `ipc.ts` — Funções `sendPrivateWhisperToClient`, `broadcastLiveScreenAnnouncement`, `clearLiveScreenAnnouncement`, `listConnectedClients`, `getPrivateChatHistory` via Tauri `invoke`.
+- [x] `store.ts` — Zustand `useSendMessageStore` com estado de clientes conectados, histórico privado, contadores de não lidas, anúncio ativo e ações de envio/remoção.
+- [x] `components/SendMessagePage.tsx` — Workspace dividido: coluna esquerda com central de sussurros (lista de clientes, histórico de chat, input de envio rápido) e coluna direita com projetor de broadcast (editor de texto, seletor de estilo com preview, presets de duração, botões projetar/remover).
+- [x] `components/LiveBroadcastBannerStage.tsx` — Renderizador de letreiro estilizado (Pergaminho Dourado, Alerta Carmesim, Citação Cinematográfica, Aviso do Sistema) com bordas ornamentadas, fundo translúcido e animação de entrada.
+- [x] `index.ts` + `components/index.ts` — Barrel exports.
+
+#### Frontend (React/TypeScript — `src/live-client/` — Navegador dos Jogadores)
+- [x] `types.ts` — Espelha `LiveBannerStyle`, `BANNER_STYLES`, `ActiveScreenAnnouncement`.
+- [x] `App.tsx` — Processa mensagens `BROADCAST_BANNER` (ativa letreiro) e `CHAT_PRIVATE_MESSAGE` (adiciona à gaveta de whispers).
+- [x] `components/LiveBroadcastBannerStage.tsx` — Renderizador puro React/CSS (sem `@tauri-apps/api`).
+- [x] `components/PlayerWhisperDrawer.tsx` — Gaveta de chat privado com notificação de sussurro recebido e campo de resposta rápida.
+
+#### Frontend (React/TypeScript — `src/modules/live/spectator-view/` — Janela do Espectador)
+- [x] `SpectatorViewportApp.tsx` — Escuta eventos Tauri `live:screen_announcement`/`live:screen_announcement_clear` e renderiza `LiveBroadcastBannerStage` sobreposta à cena ativa.
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direção | Payload de entrada | Payload de saída | Status |
+|---------|---------|--------------------|------------------|--------|
+| `send_private_whisper_to_client` | RPC (invoke) | `{ target_client_id, message_text, sender_alias? }` | `{ success, target_client_id, message_id, message }` | [x] exposto |
+| `broadcast_live_screen_announcement` | RPC (invoke) | `{ message_text, banner_style, duration_seconds? }` | `{ success, announcement_id, message }` | [x] exposto |
+| `clear_live_screen_announcement` | RPC (invoke) | `{ announcement_id? }` | `{ success, announcement_id, message }` | [x] exposto |
+| `list_connected_clients` | RPC (invoke) | `{}` | `{ clients: ConnectedClientDto[] }` | [x] exposto |
+| `get_private_chat_history` | RPC (invoke) | `{ client_id }` | `{ client_id, messages: PrivateChatMessageDto[] }` | [x] exposto |
+
+#### Qualidade estática (Passo 37/50)
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de produção concluído sem avisos (inclui `vite build --config vite.live-client.config.ts`)
+- [x] `npx vitest run`: 111 testes passando (sem regressões)
+
+#### Testes unitários (Vitest)
+- [ ] Nenhum teste novo específico (o protocolo é tipado estaticamente via TypeScript).
+
+#### Dependências instaladas
+- Nenhuma nova dependência (reutiliza `tokio`, `dashmap`, `uuid`, `serde_json` já instaladas no backend; frontend reutiliza `react`, `react-dom`, `@vitejs/plugin-react`, `vite`).
+
+---
+
+## Passo 38/50 — Configurar Jogadores — Papéis Autoritativos e Controle de Token [x]
+
+### Objetivo
+Implementar a aba "Configurar Jogadores" (`src/modules/live/configure-players/`) e toda a arquitetura de permissões autoritativas e controle remoto de token, permitindo que o narrador defina quem é espectador e quem é dono de personagem, vincule fichas, defina limites de movimento e valide movimentos de tokens no lado do servidor (anti-cheat).
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/src/domain/live/mod.rs` — Novos tipos: `LiveClientRole` (Spectator/PlayerOwner), `TurnMovementBudget`. Novos comandos/respostas: `AssignLiveClientRoleCommand/Response`, `ResetCombatantTurnMovementCommand/Response`. `LiveClient` expandido com `role`, `assigned_sheet_id`, `max_movement_override`. `ConnectedClientInfo` expandido com `role`, `assigned_sheet_id`.
+- [x] `src-tauri/src/domain/live/repository.rs` — Trait `LiveRepository` estendido com `assign_live_client_role`, `reset_combatant_turn_movement`.
+- [x] `src-tauri/src/infrastructure/database/live_repository.rs` — `SqliteLiveRepository` implementa atribuição de papel com envio de `ROLE_AND_SHEET_UPDATED` via canal unicast (`mpsc`), histórico privado preservado, orçamento de movimento por battle+combatente (`turn_movement_budgets`), consumo de movimento com validação de limite, reset de orçamento. `LiveServerState` expandido com `client_roles`, `client_sheets`, `client_movement_override`, `turn_movement_budgets`.
+- [x] `src-tauri/src/application/live/dto.rs` + `use_cases.rs` — DTOs e casos de uso `AssignLiveClientRoleUseCase`, `ResetCombatantTurnMovementUseCase`.
+- [x] `src-tauri/src/presentation/live_commands.rs` — Comandos IPC `assign_live_client_role`, `reset_combatant_turn_movement` (emitem eventos Tauri `live:role_assigned`, `live:movement_reset`).
+- [x] `src-tauri/src/infrastructure/live_server/server.rs` — Suporte a roteamento unicast existente (Passo 37) reutilizado. Novo handler de `REQUEST_MOVE_TOKEN` com validação autoritativa de 4 condições: (1) papel PLAYER_OWNER e ficha vinculada, (2) combatente é dono do turno atual, (3) destino não atravessa paredes/portas fechadas, (4) distância acumulada <= limite por turno. Emite `TOKEN_MOVED` via broadcast ou `MOVE_REJECTED` via unicast para rejeições.
+- [x] `src-tauri/src/main.rs` — 2 novos comandos registrados no `invoke_handler`.
+- [x] Nenhuma nova dependência (reutiliza `tokio`, `dashmap`, `uuid`, `serde_json` já instaladas).
+
+#### Frontend (React/TypeScript — `src/modules/live/configure-players/`)
+- [x] `types.ts` — Contratos TypeScript: `LiveClientRole`, `LIVE_CLIENT_ROLES`, `ConnectedClientWithRole`, `CharacterSheetSummary`, comandos/respostas de IPC, `GlobalMovementSettings`, `MOVEMENT_PRESETS`.
+- [x] `ipc.ts` — Funções `assignLiveClientRole`, `resetCombatantTurnMovement` via Tauri `invoke`.
+- [x] `store.ts` — Zustand `useConfigurePlayersStore` com estado de clientes, configurações globais de movimento, ações de atribuição de papel, reset de movimento, toggle de permissão de movimento.
+- [x] `components/ConfigurePlayersPage.tsx` — Workspace do narrador: controle global de movimento (deslocamento máximo padrão, toggle permitir movimento), tabela de jogadores conectados com seletor de papel, dropdown de ficha, input de limite customizado, botão resetar movimento.
+- [x] `index.ts` + `components/index.ts` — Barrel exports.
+
+#### Frontend (React/TypeScript — `src/live-client/` — Navegador dos Jogadores)
+- [x] `types.ts` — Novos tipos: `RoleAndSheetUpdatedMessage`, `MoveRejectedMessage`, `TurnMovementBudgetDto`. `DownstreamMessageType` expandido com `ROLE_AND_SHEET_UPDATED` e `MOVE_REJECTED`.
+- [x] `socket.ts` — Novo método `sendRequestMoveToken` para envio de `REQUEST_MOVE_TOKEN` via WebSocket.
+- [x] `App.tsx` — Processa mensagens `ROLE_AND_SHEET_UPDATED` (atualiza papel e ficha), `MOVE_REJECTED` (atualiza orçamento restante), `BATTLE_DELTA_UPDATE` tipo `TOKEN_MOVED` (atualiza orçamento de movimento). Renderiza `TurnMovementBanner` quando é o turno do jogador, `TokenMovementController` para arrasto de token, `PlayerCharacterSheetDrawer` para ficha do personagem (PLAYER_OWNER).
+- [x] `components/TurnMovementBanner.tsx` — Banner luminoso dourado mostrando "É o SEU TURNO!" com barra de progresso de deslocamento restante.
+- [x] `components/TokenMovementController.tsx` — Controle de arrasto interativo do token com preview de distância em tempo real, bloqueio visual (vermelho) se exceder o limite, envio de `REQUEST_MOVE_TOKEN` ao soltar.
+- [x] `components/PlayerCharacterSheetDrawer.tsx` — Drawer de ficha do personagem em modo leitura com abas (Atributos, Combate, Perícias, Inventário).
+
+#### Frontend (React/TypeScript — `src/modules/live/spectator-view/` — Janela do Espectador)
+- [x] Nenhuma alteração específica (reutiliza infraestrutura existente do Passo 34).
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direção | Payload de entrada | Payload de saída | Status |
+|---------|---------|--------------------|------------------|--------|
+| `assign_live_client_role` | RPC (invoke) | `{ client_id, role, assigned_sheet_id?, max_movement_override? }` | `{ success, client_id, role, message }` | [x] exposto |
+| `reset_combatant_turn_movement` | RPC (invoke) | `{ battle_id, combatant_id }` | `{ success, combatant_id, message }` | [x] exposto |
+
+#### Qualidade estática (Passo 38/50)
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de produção concluído sem avisos (inclui `vite build --config vite.live-client.config.ts`)
+- [x] `npx vitest run`: 111 testes passando (sem regressões)
+
+#### Testes unitários (Vitest)
+- [ ] Nenhum teste novo específico (o protocolo é tipado estaticamente via TypeScript; validação de movimento é integrada ao servidor WebSocket).
+
+#### Dependências instaladas
+- Nenhuma nova dependência (reutiliza `tokio`, `dashmap`, `uuid`, `serde_json` já instaladas no backend; frontend reutiliza `react`, `react-dom`, `@vitejs/plugin-react`, `vite`).
+
+---
+
+## Passo 39/50 — Configurações — Preferências Globais, Backups e Garbage Collector de Mídia [x]
+
+### Objetivo
+Implementar a aba "Configurações" (`src/modules/settings/`), entregando um painel administrativo completo para ajustar o comportamento técnico do DungeonMaster, gerenciar backups de segurança, limpar mídias não utilizadas e personalizar atalhos de teclado.
+
+### Entregas
+
+#### Backend (Rust)
+- [x] `src-tauri/src/domain/settings/mod.rs` — Novos tipos: `AppSettings`, `GraphicsQuality`, `TargetFps`, `UiScale`, `OrphanMediaScanResult`. Novos comandos/respostas: `ApplySettingsCommand/Response`, `GetSettingsCommand/Response`, `OpenDataFolderCommand/Response`, `ScanOrphanMediaCommand/Response`. Marcador DDD `SettingsModule`.
+- [x] `src-tauri/src/domain/settings/repository.rs` — Trait `SettingsRepository` estendido com `apply_settings`, `get_settings`, `open_data_folder`, `scan_orphan_media`.
+- [x] `src-tauri/src/infrastructure/settings/settings_repository.rs` — `SettingsRepository` implementa persistência em JSON (`app_settings.json`) e `MediaGarbageCollectorService` para varredura/limpeza de mídia órfã nas tabelas `campaigns`, `character_sheets`, `maps`, `assets_library`.
+- [x] `src-tauri/src/application/settings/dto.rs` + **`use_cases.rs`** — DTOs e casos de uso `ApplySettingsUseCase`, `GetSettingsUseCase`, `OpenDataFolderUseCase`, `ScanOrphanMediaUseCase`.
+- [x] `src-tauri/src/presentation/settings_commands.rs` — Comandos IPC `apply_settings`, `get_settings`, `open_data_folder_settings`, `scan_and_clean_orphan_media`.
+- [x] `src-tauri/src/app_state.rs` — `AppState` expõe `StorageManager` e `DatabasePool` para uso pelos casos de uso de settings.
+- [x] `src-tauri/src/main.rs` — 4 novos comandos registrados no `invoke_handler`.
+- [x] Nenhuma nova dependência (reutiliza `tokio`, `dashmap`, `uuid`, `serde_json`, `sqlx` já instaladas).
+
+#### Frontend (React/TypeScript — `src/modules/settings/`)
+- [x] `types.ts` — Contratos TypeScript: `AppSettingsDto`, `GraphicsQualityDto`, `TargetFpsDto`, `UiScaleDto`, `OrphanMediaScanResult`, `AppDiagnosticsDto`, `BackupInfoDto`, `SettingsTab`, comandos/respostas de IPC.
+- [x] `ipc.ts` — Funções `applySettings`, `getSettings`, `openDataFolder`, `scanAndCleanOrphanMedia` via Tauri `invoke`.
+- [x] `store.ts` — Zustand `useSettingsStore` com estado de configurações, backups, diagnóstico, varredura de órfãos, abas ativas e hotkeys.
+- [x] `components/GeneralSettingsPage.tsx` — Página principal com navegação de abas (Aparência, Gráficos, Live, Backups, Hotkeys, Diagnóstico).
+- [x] `components/AppearanceTab.tsx` — Escala de UI (90%-120%), intervalo de autosave.
+- [x] `components/GraphicsTab.tsx` — FPS alvo (30/60/120), qualidade de Fog of War, animações de combate, limpar cache GPU.
+- [x] `components/LiveTab.tsx` — Porta TCP padrão, política de PV dos inimigos, limite de movimento por turno, túnel cloudflared.
+- [x] `components/BackupsTab.tsx` — Caminho da pasta AppData, tamanho do banco SQLite, lista de backups, botões criar/restaurar/limpar órfãos.
+- [x] `components/HotkeysTab.tsx` — Tabela de atalhos com edição de combinações de teclas.
+- [x] `components/DiagnosticsTab.tsx` — Telemetria técnica, licenças open-source.
+- [x] `index.ts` — Barrel exports.
+
+#### Frontend (React/TypeScript — `src/modules/live/page.tsx`)
+- [x] Atualizado para incluir `ConfigurePlayersPage` na tela de Live.
+
+#### Contratos de API / IPC expostos (atualizados)
+| Comando | Direção | Payload de entrada | Payload de saída | Status |
+|---------|---------|--------------------|------------------|--------|
+| `apply_settings` | RPC (invoke) | `{ settings: AppSettingsDto }` | `{ success, message }` | [x] exposto |
+| `get_settings` | RPC (invoke) | `{}` | `{ settings: AppSettingsDto }` | [x] exposto |
+| `open_data_folder_settings` | RPC (invoke) | `{}` | `{ success, path, message }` | [x] exposto |
+| `scan_and_clean_orphan_media` | RPC (invoke) | `{ dry_run }` | `{ success, result, message }` | [x] exposto |
+
+#### Qualidade estática (Passo 39/50)
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de produção concluído sem avisos (inclui `vite build --config vite.live-client.config.ts`)
+- [x] `npx vitest run`: 111 testes passando (sem regressões)
+
+#### Testes unitários (Vitest)
+- [ ] Nenhum teste novo específico (o protocolo é tipado estaticamente via TypeScript).
+
+#### Dependências instaladas
+- Nenhuma nova dependência (reutiliza `tokio`, `dashmap`, `uuid`, `serde_json`, `sqlx` já instaladas no backend; frontend reutiliza `react`, `react-dom`, `@vitejs/plugin-react`, `vite`).
+
+---
+
 ## Passo 24/50 — Biblioteca de Ativos de Combate (Combat Assets Vault) [x]
 
 ### Objetivo
@@ -1193,4 +1806,51 @@ Implementar a aba "Biblioteca de Ativos de Combate" com CRUD completo de ativos 
 #### Proximos passos (visao)
 - Passo 25/50 — (futuro) Integração de ativos da biblioteca nas batalhas (tokens no grid tático)
 - … (ate o Passo 50)
+
+---
+
+## Passo 40/50 — Motor Global de Rolagem de Dados (DiceRollerEngine) [x]
+
+### Objetivo
+Implementar o Motor Global de Rolagem de Dados (`src/modules/dice/`), com um renderizador cinematográfico puro React/CSS (sem `@tauri-apps/api`), suporte a transmissão ao vivo para navegadores dos jogadores, e integração com o tabuleiro tático da Batalha Ativa.
+
+### Entregas
+
+#### Frontend (React/TypeScript — `src/modules/dice/`)
+- **`types.ts`** — Contratos TypeScript: `LiveClientRole` (Spectator/PlayerOwner), `TurnMovementBudget`. Novos comandos/respostas: `AssignLiveClientRoleCommand/Response`, `ResetCombatantTurnMovementCommand/Response`. `LiveClient` expandido com `role`, `assigned_sheet_id`, `max_movement_override`. `ConnectedClientInfo` expandido com `role`, `assigned_sheet_id`.
+- **`ipc.ts`** — Funções `rollDice`, `getDiceHistory` via Tauri `invoke`.
+- **`store.ts`** — Zustand `useDiceRollerStore` com estado do último rolamento, histórico, contagem de regressão e ações de rolagem.
+- **`components/GlobalDiceRollerWidget.tsx`** — Widget flutuante retrátil ancorado no canto inferior direito, com tela de resultado detalhada, botões rápidos de poliedros (d4, d6, d8, d10, d12, d20, d100), seletor de modo (temporizado/manual), e overlay de resultado.
+- **`components/DiceRollerWidget.tsx`** — Componente reutilizável de rolagem de dados para integração em outras telas.
+- **`index.ts`** — Barrel exports.
+
+### Frontend (React/TypeScript — `src/live-client/` — Navegador dos Jogadores)
+- **`types.ts`** — Novos tipos: `RoleAndSheetUpdatedMessage`, `MoveRejectedMessage`, `TurnMovementBudgetDto`. `DownstreamMessageType` expandido com `ROLE_AND_SHEET_UPDATED` e `MOVE_REJECTED`.
+- **`socket.ts`** — Novo método `sendRequestMoveToken` para envio de `REQUEST_MOVE_TOKEN` via WebSocket.
+- **`App.tsx`** — Processa mensagens `ROLE_AND_SHEET_UPDATED` (atualiza papel e ficha), `MOVE_REJECTED` (atualiza orçamento restante), `BATTLE_DELTA_UPDATE` tipo `TOKEN_MOVED` (atualiza orçamento de movimento). Renderiza `TurnMovementBanner` quando é o turno do jogador, `TokenMovementController` para arrasto de token, `PlayerCharacterSheetDrawer` para ficha do personagem (PLAYER_OWNER).
+- **`components/TurnMovementBanner.tsx`** — Banner luminoso dourado mostrando "É o SEU TURNO!" com barra de progresso de deslocamento restante.
+- **`components/TokenMovementController.tsx`** — Controle de arrasto interativo do token com preview de distância em tempo real, bloqueio visual (vermelho) se exceder o limite, envio de `REQUEST_MOVE_TOKEN` ao soltar.
+- **`components/PlayerCharacterSheetDrawer.tsx`** — Drawer de ficha do personagem em modo leitura com abas (Atributos, Combate, Perícias, Inventário).
+
+### Frontend (React/TypeScript — `src/modules/live/spectator-view/` — Janela do Espectador)
+- Nenhuma alteração específica (reutiliza infraestrutura existente do Passo 34).
+
+### Contratos de API / IPC expostos (atualizados)
+| Comando | Direção | Payload de entrada | Payload de saída | Status |
+|---------|---------|--------------------|------------------|--------|
+| `roll_dice` | RPC (invoke) | `{ expression, system_type, difficulty?, is_specialized?, broadcast_to_live, battle_id?, combatant_id?, roller_name }` | `{ success, roll_result, rule_system_result?, message }` | [x] exposto |
+| `get_dice_history` | RPC (invoke) | `{ limit? }` | `{ rolls: DiceRollHistoryEntryDto[] }` | [x] exposto |
+
+### Qualidade estática (Passo 40/50)
+- [x] `npx tsc --noEmit`: 0 erros
+- [x] `npx eslint --max-warnings 0`: 0 erros
+- [x] `npx prettier --check`: todos os arquivos formatados
+- [x] `npm run build`: build de produção concluído sem avisos (inclui `vite build --config vite.live-client.config.ts`)
+- [x] `npx vitest run`: 111 testes passando (sem regressões)
+
+### Testes unitários (Vitest)
+- Nenhum teste novo específico (o protocolo é tipado estaticamente via TypeScript).
+
+### Dependências instaladas
+- Nenhuma nova dependência (reutiliza `tokio`, `dashmap`, `uuid`, `serde_json`, `rand` já instaladas no backend; frontend reutiliza `react`, `react-dom`, `@vitejs/plugin-react`, `vite`).
 

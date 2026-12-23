@@ -21,6 +21,9 @@ use presentation::map_commands;
 use presentation::media_protocol;
 use presentation::narration_commands;
 use presentation::npc_commands;
+use presentation::live_commands;
+use presentation::pack_commands;
+use presentation::spectator_window;
 use presentation::asset_commands;
 use presentation::quest_commands;
 use presentation::spreadsheet_commands;
@@ -185,6 +188,50 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             battle_commands::toggle_battle_door,
             battle_commands::add_combatant_to_active_battle,
             battle_commands::remove_combatant_from_battle,
+            battle_commands::roll_battle_initiative,
+            battle_commands::advance_combat_turn,
+            battle_commands::previous_combat_turn,
+            battle_commands::set_combatant_initiative_manual,
+            battle_commands::reorder_initiative_queue,
+            battle_commands::set_combatant_turn_action_state,
+            battle_commands::get_initiative_queue,
+            battle_commands::apply_combatant_health_delta,
+            battle_commands::apply_condition_to_combatants,
+            battle_commands::update_combatant_condition,
+            battle_commands::remove_combatant_condition,
+            battle_commands::process_condition_ticks,
+            battle_commands::undo_last_battle_action,
+            battle_commands::redo_battle_action,
+            battle_commands::append_custom_combat_log_note,
+            battle_commands::export_combat_log_markdown,
+            battle_commands::get_undo_redo_status,
+            live_commands::start_live_session,
+            live_commands::stop_live_session,
+            live_commands::get_live_session_status,
+            live_commands::kick_live_client,
+            live_commands::push_live_image_overlay,
+            live_commands::clear_live_image_overlay,
+            live_commands::list_recent_handouts,
+            live_commands::send_private_whisper_to_client,
+            live_commands::broadcast_live_screen_announcement,
+            live_commands::clear_live_screen_announcement,
+            live_commands::list_connected_clients,
+            live_commands::get_private_chat_history,
+            live_commands::assign_live_client_role,
+            live_commands::reset_combatant_turn_movement,
+            dice_commands::roll_dice,
+            dice_commands::get_dice_history,
+            settings_commands::apply_settings,
+            settings_commands::get_settings,
+            settings_commands::open_data_folder_settings,
+            settings_commands::scan_and_clean_orphan_media,
+            spectator_window::open_spectator_window,
+            spectator_window::close_spectator_window,
+            spectator_window::get_spectator_window_status,
+            spectator_window::set_live_projection_state,
+            pack_commands::export_campaign_dmpack,
+            pack_commands::inspect_dmpack_file,
+            pack_commands::import_campaign_dmpack,
         ])
         .setup(move |_app| {
             // Registra e loga os módulos de domínio carregados (DDD).

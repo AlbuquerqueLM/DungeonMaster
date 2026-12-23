@@ -1,6 +1,7 @@
 /* ============================================================================
-   DungeonMaster — Bridge: Página de Batalha Atual (Passo 26/50)
-   Re-exporta o BattleTacticalCanvas para o caminho esperado pelo Navigation Registry.
+   DungeonMaster — Bridge: Página de Batalha Atual (Passo 26/50 + 27/50)
+   Tela principal da batalha ativa com tabuleiro tático (Passo 26) e
+   rastreador de iniciativa / fila de ações (Passo 27).
    ============================================================================ */
 
 import { useEffect, useState } from 'react';
@@ -8,7 +9,26 @@ import { useCampaignStore } from '@core/campaigns';
 import { EmptyState } from '@shared/components/ui/EmptyState';
 import { RpgIcon } from '@shared/components/icons/RpgIcon';
 import { Button } from '@shared/components/ui/Button';
-import { useBattleStore, BattleTacticalCanvas } from '../current-battle';
+import { Tooltip } from '@shared/components/ui/Tooltip';
+import {
+  useBattleStore,
+  BattleTacticalCanvas,
+  InitiativeTrackerDock,
+  CombatLogDrawer,
+  rollBattleInitiative,
+  advanceCombatTurn,
+  previousCombatTurn,
+  setCombatantInitiativeManual,
+  setCombatantTurnActionState,
+  reorderInitiativeQueue,
+  getInitiativeQueue,
+  undoLastBattleAction,
+  redoBattleAction,
+  getUndoRedoStatus,
+  type InitiativeMode,
+  type CombatTurnState,
+  type UndoRedoStatus,
+} from '../current-battle';
 import type { WorldMap, GridConfig } from '../../worldbuilding/grids/types';
 import { DEFAULT_GRID_CONFIG } from '../../worldbuilding/grids/types';
 
@@ -50,6 +70,10 @@ export function CurrentBattlePage() {
     activeState,
     gridMap,
     combatants,
+    initiativeQueue,
+    combatTurnState,
+    initiativeMode,
+    activeTurnCombatantId,
     isLoading,
     error,
     selectedCombatantId,
@@ -59,11 +83,26 @@ export function CurrentBattlePage() {
     toggleDoor,
     setHoverPosition,
     clearError,
+    rollInitiative,
+    advanceTurn,
+    previousTurn,
+    setInitiativeManual,
+    setTurnActionState,
+    reorderQueue,
+    fetchInitiativeQueue,
+    setAutoFocusCamera,
+    undoLastBattleAction: storeUndoLastBattleAction,
+    redoBattleAction: storeRedoBattleAction,
+    getUndoRedoStatus: storeGetUndoRedoStatus,
   } = useBattleStore((s) => ({
     activeBattle: s.activeBattle,
     activeState: s.activeState,
     gridMap: s.gridMap,
     combatants: s.combatants,
+    initiativeQueue: s.initiativeQueue,
+    combatTurnState: s.turnState,
+    initiativeMode: s.turnState?.initiative_mode ?? null,
+    activeTurnCombatantId: s.activeTurnCombatantId,
     isLoading: s.isLoading,
     error: s.error,
     selectedCombatantId: s.selectedCombatantId,
@@ -73,15 +112,44 @@ export function CurrentBattlePage() {
     toggleDoor: s.toggleDoor,
     setHoverPosition: s.setHoverPosition,
     clearError: s.clearError,
+    rollInitiative: s.rollInitiative,
+    advanceTurn: s.advanceTurn,
+    previousTurn: s.previousTurn,
+    setInitiativeManual: s.setInitiativeManual,
+    setTurnActionState: s.setTurnActionState,
+    reorderQueue: s.reorderQueue,
+    fetchInitiativeQueue: s.fetchInitiativeQueue,
+    setAutoFocusCamera: s.setAutoFocusCamera,
+    undoLastBattleAction: s.undoLastBattleAction,
+    redoBattleAction: s.redoBattleAction,
+    getUndoRedoStatus: s.getUndoRedoStatus,
   }));
 
   const [gridConfig, setGridConfig] = useState<GridConfig | null>(null);
+  const [dockMode, setDockMode] = useState<'horizontal' | 'side'>('side');
+  const [undoRedoStatus, setUndoRedoStatus] = useState<UndoRedoStatus>({
+    can_undo: false,
+    can_redo: false,
+    pending_undo_label: null,
+    pending_redo_label: null,
+    history_size: 0,
+  });
+  const [logDrawerOpen, setLogDrawerOpen] = useState(false);
 
   useEffect(() => {
     if (activeCampaignId) {
       fetchActiveBattle(activeCampaignId);
     }
   }, [activeCampaignId, fetchActiveBattle]);
+
+  useEffect(() => {
+    if (activeBattle?.id) {
+      fetchInitiativeQueue(activeBattle.id);
+      storeGetUndoRedoStatus(activeBattle.id).then((status: UndoRedoStatus) => {
+        setUndoRedoStatus(status);
+      });
+    }
+  }, [activeBattle?.id, fetchInitiativeQueue, storeGetUndoRedoStatus]);
 
   useEffect(() => {
     if (gridMap) {
@@ -122,15 +190,16 @@ export function CurrentBattlePage() {
     return (
       <div className="dm-card mx-auto mt-10 flex min-h-[400px] max-w-2xl flex-col items-center justify-center p-6">
         <RpgIcon name="game-icons:crossed-swords" size={64} className="text-dm-muted" />
-        <h3 className="mt-4 text-lg font-semibold text-dm-primary">Nenhuma Batalha Ativa</h3>
+        <h3 className="mt-4 text-lg font-semibold text-dm-primary">
+          Nenhuma Batalha Ativa
+        </h3>
         <p className="mt-2 text-dm-muted">
           Não há encontro marcado como 'Ativo' nesta campanha.
         </p>
         <Button
           variant="primary-gold"
-          mt-4
+          className="mt-4"
           onClick={() => {
-            // Redirecionamento para Listas de Batalhas (Passo 25/50 — não implementado ainda)
             alert('Abra a aba Listas de Batalhas para ativar um encontro.');
           }}
         >
@@ -144,21 +213,111 @@ export function CurrentBattlePage() {
     gridMap?.fog_of_war_json ?? '{}'
   );
 
+  const currentRound = combatTurnState?.current_round ?? activeBattle.current_round;
+  const currentTurnIndex = combatTurnState?.current_turn_index ?? 0;
+
   return (
     <div className="dm-bg-obsidian dm-border-subtle rounded-lg border p-4 h-full flex flex-col">
       <div className="mb-4 flex items-center justify-between">
         <div>
           <h2 className="text-lg font-semibold">{activeBattle.name}</h2>
           <p className="text-sm text-dm-muted">
-            Rodada {activeBattle.current_round} • {combatants.length} combatente(s)
+            Rodada {currentRound} • {combatants.length} combatente(s)
           </p>
         </div>
         <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setDockMode(dockMode === 'side' ? 'horizontal' : 'side')}
+          >
+            {dockMode === 'side' ? 'Barra Superior' : 'Painel Lateral'}
+          </Button>
           <Button variant="outline" size="sm" onClick={() => selectCombatant(null)}>
             Deselecionar
           </Button>
+          <div className="h-6 w-px bg-dm-border-self mx-1" />
+          <Tooltip content="Desfazer última ação (Ctrl+Z)">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!undoRedoStatus.can_undo}
+              onClick={() => {
+                storeUndoLastBattleAction(activeBattle!.id);
+                storeGetUndoRedoStatus(activeBattle!.id).then((s: UndoRedoStatus) =>
+                  setUndoRedoStatus(s)
+                );
+              }}
+            >
+              <RpgIcon name="game-icons:undo" size={14} className="mr-1" />
+              Desfazer
+            </Button>
+          </Tooltip>
+          <Tooltip content="Refazer ação desfeita (Ctrl+Y)">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!undoRedoStatus.can_redo}
+              onClick={() => {
+                storeRedoBattleAction(activeBattle!.id);
+                storeGetUndoRedoStatus(activeBattle!.id).then((s: UndoRedoStatus) =>
+                  setUndoRedoStatus(s)
+                );
+              }}
+            >
+              <RpgIcon name="game-icons:redo" size={14} className="mr-1" />
+              Refazer
+            </Button>
+          </Tooltip>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setLogDrawerOpen(true)}
+          >
+            <RpgIcon name="game-icons:scroll" size={14} className="mr-1" />
+            Log de Combate
+          </Button>
         </div>
       </div>
+
+      {/* Rastreador de Iniciativa (Passo 27/50) */}
+      <InitiativeTrackerDock
+        mode={dockMode}
+        combatants={combatants}
+        initiativeQueue={initiativeQueue}
+        combatTurnState={combatTurnState}
+        initiativeMode={initiativeMode as InitiativeMode}
+        onRollInitiative={(mode: InitiativeMode) => {
+          rollInitiative({ battle_id: activeBattle.id, mode });
+        }}
+        onAdvanceTurn={() => {
+          advanceTurn({ battle_id: activeBattle.id });
+        }}
+        onPreviousTurn={() => {
+          previousTurn({ battle_id: activeBattle.id });
+        }}
+        onSetInitiative={(combatantId: string, value: number) => {
+          setInitiativeManual({
+            battle_id: activeBattle.id,
+            combatant_id: combatantId,
+            new_initiative: value,
+          });
+        }}
+        onSetTurnActionState={(combatantId: string, state) => {
+          setTurnActionState({
+            battle_id: activeBattle.id,
+            combatant_id: combatantId,
+            state,
+          });
+        }}
+        onReorder={(orderedIds: string[]) => {
+          reorderQueue({
+            battle_id: activeBattle.id,
+            ordered_combatant_ids: orderedIds,
+          });
+        }}
+        className={dockMode === 'side' ? 'h-64' : 'h-20 mb-4'}
+      />
 
       <div className="flex-1 relative">
         <BattleTacticalCanvas
@@ -187,6 +346,12 @@ export function CurrentBattlePage() {
           {error}
         </div>
       )}
+
+      <CombatLogDrawer
+        open={logDrawerOpen}
+        battleId={activeBattle.id}
+        onClose={() => setLogDrawerOpen(false)}
+      />
     </div>
   );
 }

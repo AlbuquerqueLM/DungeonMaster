@@ -8,6 +8,7 @@ import { Button, EmptyState, Modal } from '@shared/components/ui';
 import { CampaignSummary } from '@core/campaigns';
 import { CampaignCard } from './CampaignCard';
 import { CampaignFormModal } from './CampaignFormModal';
+import { ImportDmpackModal } from '@modules/pack_manager';
 
 interface CampaignHubProps {
   campaigns: CampaignSummary[];
@@ -16,6 +17,7 @@ interface CampaignHubProps {
   onEdit: (campaign: CampaignSummary) => void;
   onDelete: (campaign: CampaignSummary) => void;
   onSelect: (campaign: CampaignSummary) => void;
+  onImported: (newCampaignId: string) => void;
 }
 
 export function CampaignHub({
@@ -25,9 +27,11 @@ export function CampaignHub({
   onEdit,
   onDelete,
   onSelect,
+  onImported,
 }: CampaignHubProps) {
   const [editingCampaign, setEditingCampaign] = React.useState<CampaignSummary | null>(null);
   const [deletingCampaign, setDeletingCampaign] = React.useState<CampaignSummary | null>(null);
+  const [importing, setImporting] = React.useState(false);
 
   return (
     <div className="dm-bg-obsidian flex h-full w-full flex-col overflow-hidden">
@@ -42,6 +46,9 @@ export function CampaignHub({
           <div className="flex gap-2">
             <Button variant="primary-gold" size="lg" onClick={onCreate} leftIcon="⚔️">
               Nova Campanha
+            </Button>
+            <Button variant="outline" size="lg" onClick={() => setImporting(true)} leftIcon="📦">
+              Importar Campanha (.dmpack)
             </Button>
           </div>
         </div>
@@ -67,6 +74,9 @@ export function CampaignHub({
                 onSelect={() => onSelect(campaign)}
                 onEdit={() => setEditingCampaign(campaign)}
                 onDelete={() => setDeletingCampaign(campaign)}
+                onExport={() => {
+                  // O ExportDmpackButton já lida com o diálogo de salvar internamente
+                }}
               />
             ))}
           </div>
@@ -81,6 +91,12 @@ export function CampaignHub({
           setEditingCampaign(null);
           onEdit(campaign);
         }}
+      />
+
+      <ImportDmpackModal
+        open={importing}
+        onClose={() => setImporting(false)}
+        onImported={onImported}
       />
 
       <Modal

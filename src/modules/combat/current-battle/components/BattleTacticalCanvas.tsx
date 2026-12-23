@@ -375,6 +375,40 @@ export function BattleTacticalCanvas({
       nameText.y = -(ringRadius + 12);
       container.addChild(nameText);
 
+      // Badges de condições ativas
+      if (combatant.conditions && combatant.conditions.length > 0) {
+        const badgeSize = 14;
+        const badgeOffsetX = -((Math.min(combatant.conditions.length, 4) - 1) * badgeSize) / 2;
+        combatant.conditions.slice(0, 4).forEach((condition, idx) => {
+          const badgeGraphics = new PIXI.Graphics();
+          const badgeColor = parseInt(condition.color_hex.replace('#', ''), 16) || 0x6b7280;
+          badgeGraphics.beginFill(badgeColor, 0.9);
+          badgeGraphics.lineStyle(1, 0xffffff, 0.8);
+          badgeGraphics.drawCircle(
+            badgeOffsetX + idx * badgeSize,
+            -(ringRadius + 6),
+            badgeSize / 2
+          );
+          badgeGraphics.endFill();
+          container.addChild(badgeGraphics);
+
+          // Ícone da condição (simplificado como letra inicial)
+          const badgeText = new PIXI.Text(
+            condition.icon_name?.charAt(0)?.toUpperCase() || '?',
+            new PIXI.TextStyle({
+              fontFamily: 'JetBrains Mono, monospace',
+              fontSize: 8,
+              fill: 0xffffff,
+              fontWeight: 'bold',
+            })
+          );
+          badgeText.anchor.set(0.5);
+          badgeText.x = badgeOffsetX + idx * badgeSize;
+          badgeText.y = -(ringRadius + 6);
+          container.addChild(badgeText);
+        });
+      }
+
       // Eventos de interação
       container.on('pointerdown', (e: PIXI.FederatedEvent) => {
         e.stopPropagation();

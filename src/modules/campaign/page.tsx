@@ -17,10 +17,11 @@ import {
 import { DashboardWidget } from './components/DashboardWidget';
 import { ScratchpadEditor } from './components/ScratchpadEditor';
 import { SessionChecklist } from './components/SessionChecklist';
-import { Card, CardHeader } from '@shared/components/ui';
+import { Card, CardHeader, Button, Modal } from '@shared/components/ui';
 import { Badge } from '@shared/components/ui';
-import { Button } from '@shared/components/ui';
 import { RpgIcon } from '@shared/components/icons';
+import { CampaignHub } from './components/CampaignHub';
+import { ImportDmpackModal } from '@modules/pack_manager';
 
 export function CampaignPage() {
   const { activeCampaignId, campaigns, setActiveCampaign, setCampaigns } = useCampaignStore();
@@ -28,6 +29,7 @@ export function CampaignPage() {
   const [dashboard, setDashboard] = useState<DashboardSummaryDto | null>(null);
   const [systemHealth, setSystemHealth] = useState<SystemHealthDto | null>(null);
   const [scratchpadContent, setScratchpadContent] = useState('');
+  const [importingEmpty, setImportingEmpty] = useState(false);
 
   // Carrega campanhas do backend
   const loadCampaigns = useCallback(async () => {
@@ -94,6 +96,14 @@ export function CampaignPage() {
               >
                 Nova Campanha
               </Button>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => setImportingEmpty(true)}
+                leftIcon="📦"
+              >
+                Importar Campanha (.dmpack)
+              </Button>
             </div>
           </div>
           <div className="dm-bg-slate dm-border-subtle dm-shadow flex flex-col items-center justify-center rounded-lg border p-12 text-center">
@@ -107,6 +117,15 @@ export function CampaignPage() {
               Crie sua primeira campanha para começar a jogar.
             </p>
           </div>
+
+          <ImportDmpackModal
+            open={importingEmpty}
+            onClose={() => setImportingEmpty(false)}
+            onImported={(newId) => {
+              setImportingEmpty(false);
+              loadCampaigns();
+            }}
+          />
         </div>
       </div>
     );
@@ -126,18 +145,26 @@ export function CampaignPage() {
               <p className="dm-text-secondary">Escolha uma campanha para abrir o dashboard.</p>
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            {campaigns.map((campaign) => (
-              <div
-                key={campaign.id}
-                className="dm-bg-slate dm-border-subtle hover:dm-shadow-lg cursor-pointer rounded-lg border p-5 transition-all"
-                onClick={() => handleSelectCampaign(campaign)}
-              >
-                <h3 className="dm-font-display dm-text-lg dm-text-primary">{campaign.name}</h3>
-                <p className="dm-text-sm dm-text-muted">{campaign.narrator}</p>
-              </div>
-            ))}
-          </div>
+          <CampaignHub
+            campaigns={campaigns}
+            activeCampaignId={activeCampaignId}
+            onCreate={() => {
+              // TODO: Abrir modal de criação
+            }}
+            onEdit={(campaign) => {
+              setActiveCampaign(campaign.id);
+            }}
+            onDelete={(campaign) => {
+              // TODO: Implementar exclusão via IPC delete_campaign
+            }}
+            onSelect={(campaign) => {
+              setActiveCampaign(campaign.id);
+            }}
+            onImported={(newId) => {
+              setActiveCampaign(newId);
+              loadCampaigns();
+            }}
+          />
         </div>
       </div>
     );

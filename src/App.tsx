@@ -1,10 +1,12 @@
 /* ============================================================================
-   DungeonMaster — App (Passo 05/50)
+   DungeonMaster — App (Passo 05/50 + 40/50)
    Casca principal da aplicação com TanStack Query provider e AppShell.
+   Inclui o widget global de rolagem de dados (Ctrl+D).
    ============================================================================ */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppShell } from '@shared/components/layout';
+import { GlobalDiceRollerWidget } from '@modules/dice';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -40,6 +42,9 @@ export default function App() {
         liveActive={MOCK_LIVE_ACTIVE}
         combatantsCount={MOCK_COMBATANTS_COUNT}
       />
+
+      {/* Widget de dados flutuante (Ctrl+D) */}
+      <GlobalDiceRollerWidget />
     </QueryClientProvider>
   );
 }

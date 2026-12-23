@@ -14,6 +14,7 @@ import { CommandPalette } from '../search/CommandPalette';
 import { useLayoutStore } from './layoutStore';
 import type { NavTabId } from '@core/navigation';
 import { tabsRequiringCampaign } from '@core/navigation';
+import { GlobalDiceRollerWidget } from '@modules/dice';
 
 interface AppShellProps {
   activeCampaignId: string | null;
@@ -154,6 +155,9 @@ export function AppShell({
           activeCampaignId={activeCampaignId}
         />
       )}
+
+      {/* Widget de Dados (Ctrl+D) */}
+      <GlobalDiceRollerWidget />
     </div>
   );
 }

@@ -11,3 +11,8 @@ pub mod asset_commands;
 pub mod quest_commands;
 pub mod spreadsheet_commands;
 pub mod media_protocol;
+pub mod live_commands;
+pub mod settings_commands;
+pub mod spectator_window;
+pub mod dice_commands;
+pub mod pack_commands;
