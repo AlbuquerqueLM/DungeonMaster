@@ -11,8 +11,12 @@ import type {
   DeleteNpcResponse,
   GetNpcDetailsResponse,
   GetNpcResponse,
+  GetNpcStatBlockTemplateCommandDto,
+  GetNpcStatBlockTemplateResponseDto,
   ListNpcsFilters,
   ListNpcsResponse,
+  SpawnNpcIntoActiveBattleCommandDto,
+  SpawnNpcIntoActiveBattleResponseDto,
   UpdateNpcCommand,
   UpdateNpcResponse,
 } from './types';
@@ -75,4 +79,30 @@ export async function getNpcDetails(npcId: string): Promise<GetNpcDetailsRespons
   return invoke<GetNpcDetailsResponse>('get_npc_details', {
     npc_id: npcId,
   } as unknown as InvokeArgs);
+}
+
+/* --------------------------------------------------------------------------  
+   Obtém o stat block compacto de um NPC (Passo 43/50).
+   -------------------------------------------------------------------------- */
+
+export async function getNpcStatBlockTemplate(
+  input: GetNpcStatBlockTemplateCommandDto
+): Promise<GetNpcStatBlockTemplateResponseDto> {
+  return invoke<GetNpcStatBlockTemplateResponseDto>(
+    'get_npc_stat_block_template',
+    input as unknown as InvokeArgs
+  );
+}
+
+/* --------------------------------------------------------------------------  
+   Instancia um ou mais exemplares de um NPC na batalha ativa (Passo 43/50).
+   -------------------------------------------------------------------------- */
+
+export async function spawnNpcIntoActiveBattle(
+  input: SpawnNpcIntoActiveBattleCommandDto
+): Promise<SpawnNpcIntoActiveBattleResponseDto> {
+  return invoke<SpawnNpcIntoActiveBattleResponseDto>(
+    'spawn_npc_into_active_battle',
+    input as unknown as InvokeArgs
+  );
 }

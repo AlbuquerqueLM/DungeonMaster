@@ -1,7 +1,19 @@
 {
   "$schema": "../schemas/capability.schema.json",
   "identifier": "default",
-  "description": "Capability padrão da aplicação DungeonMaster",
-  "permissions": ["default"],
-  "windows": ["main"]
+  "description": "Capability padrão da aplicação DungeonMaster — princípio do menor privilégio",
+  "permissions": [
+    "core:default",
+    "dialog:default",
+    "fs:allow-read",
+    "fs:allow-write",
+    "fs:allow-copy",
+    "fs:allow-create-dir",
+    "shell:allow-open",
+    "pty:default",
+    "notification:default",
+    "http:default",
+    "websocket:default"
+  ],
+  "windows": ["main", "spectator-viewport"]
 }

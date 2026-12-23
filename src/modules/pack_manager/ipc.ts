@@ -37,10 +37,7 @@ export async function exportCampaignDmpack(
 export async function inspectDmpackFile(
   input: InspectDmpackCommandDto
 ): Promise<InspectDmpackResponseDto> {
-  return invoke<InspectDmpackResponseDto>(
-    'inspect_dmpack_file',
-    input as unknown as InvokeArgs
-  );
+  return invoke<InspectDmpackResponseDto>('inspect_dmpack_file', input as unknown as InvokeArgs);
 }
 
 /* --------------------------------------------------------------------------
@@ -64,9 +61,7 @@ export type DmpackProgressListener = (event: DmpackProgressEvent) => void;
 
 export type { DmpackProgressEvent };
 
-export async function listenDmpackProgress(
-  listener: DmpackProgressListener
-): Promise<UnlistenFn> {
+export async function listenDmpackProgress(listener: DmpackProgressListener): Promise<UnlistenFn> {
   const unlisten = await listen<DmpackProgressEvent>('dmpack:progress', (event) => {
     listener(event.payload);
   });

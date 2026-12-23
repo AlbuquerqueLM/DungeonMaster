@@ -21,7 +21,9 @@ export interface PackManagerState {
   startOperation: () => void;
   updateProgress: (progress: number, stage: string, message: string) => void;
   setError: (error: string | null) => void;
-  completeOperation: (result: ExportCampaignDmpackResponseDto | ImportCampaignDmpackResponseDto | null) => void;
+  completeOperation: (
+    result: ExportCampaignDmpackResponseDto | ImportCampaignDmpackResponseDto | null
+  ) => void;
   resetOperation: () => void;
 }
 
@@ -77,8 +79,12 @@ export const usePackManagerStore = create<PackManagerState>((set) => ({
           progress: 100,
           result,
         },
-        lastExportResult: isExport ? (result as ExportCampaignDmpackResponseDto) : state.lastExportResult,
-        lastImportResult: !isExport ? (result as ImportCampaignDmpackResponseDto) : state.lastImportResult,
+        lastExportResult: isExport
+          ? (result as ExportCampaignDmpackResponseDto)
+          : state.lastExportResult,
+        lastImportResult: !isExport
+          ? (result as ImportCampaignDmpackResponseDto)
+          : state.lastImportResult,
       };
     }),
 

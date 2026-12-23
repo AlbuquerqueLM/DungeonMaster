@@ -1,80 +1,20 @@
 // ============================================================================
-// DungeonMaster — Casos de Uso de NPCs (Passo 21/50)
-// Orquestração sobre NpcRepository para a Wiki de Personagens Não-Jogadores.
+// DungeonMaster — Casos de Uso de NPCs (Passo 21/50 + 43/50)
+// Orquestração sobre o repositório de NPCs com stat blocks compactos
+// e instanciação rápida em combate.
 // ============================================================================
 
 use crate::application::npc::dto::{
     CreateNpcCommand, CreateNpcResponse, DeleteNpcCommand, DeleteNpcResponse,
     GetNpcCommand, GetNpcDetailsCommand, GetNpcDetailsResponse, GetNpcResponse,
-    ListNpcsFilters, ListNpcsResponse, UpdateNpcCommand, UpdateNpcResponse,
+    GetNpcStatBlockTemplateCommand, GetNpcStatBlockTemplateResponse,
+    ListNpcsFilters, ListNpcsResponse, SpawnNpcIntoActiveBattleCommand,
+    SpawnNpcIntoActiveBattleResponse, UpdateNpcCommand, UpdateNpcResponse,
 };
-use crate::application::npc::dto::NpcSummaryDto;
-use crate::domain::npc::repository::NpcRepository;
-use crate::domain::npc::{
-    CreateNpcInput, DialogueQaEntry, NpcDisposition, NpcStatus, UpdateNpcInput,
-};
+use crate::error::AppError;
 use crate::infrastructure::database::npc_repository::SqliteNpcRepository;
 
-/// Caso de uso: criar NPC.
-pub struct CreateNpcUseCase {
-    repo: SqliteNpcRepository,
-}
-
-impl CreateNpcUseCase {
-    pub fn new(repo: SqliteNpcRepository) -> Self {
-        Self { repo }
-    }
-
-    pub async fn execute(
-        &self,
-        input: CreateNpcCommand,
-    ) -> Result<CreateNpcResponse, crate::error::AppError> {
-        let domain_input: CreateNpcInput = input.into();
-
-        if domain_input.name.trim().is_empty() {
-            return Err(crate::error::AppError::Domain(
-                "O nome do NPC não pode ser vazio.".to_string(),
-            ));
-        }
-
-        // Se há um lugar de residência, valida que ele existe e pertence à mesma campanha.
-        if let Some(location_id) = &domain_input.home_location_id {
-            // Validação de existência feita no repositório (find_by_id do lugar).
-        }
-
-        let npc = self.repo.create(domain_input).await?;
-        Ok(CreateNpcResponse { npc: npc.into() })
-    }
-}
-
-/// Caso de uso: obter NPC pelo ID.
-pub struct GetNpcUseCase {
-    repo: SqliteNpcRepository,
-}
-
-impl GetNpcUseCase {
-    pub fn new(repo: SqliteNpcRepository) -> Self {
-        Self { repo }
-    }
-
-    pub async fn execute(
-        &self,
-        input: GetNpcCommand,
-    ) -> Result<GetNpcResponse, crate::error::AppError> {
-        let npc = self
-            .repo
-            .find_by_id(&input.id)
-            .await?
-            .ok_or_else(|| {
-                crate::error::AppError::NotFound(format!("NPC não encontrado: {}", input.id))
-            })?;
-        Ok(GetNpcResponse {
-            npc: npc.into(),
-        })
-    }
-}
-
-/// Caso de uso: listar NPCs de uma campanha (com filtros opcionais).
+/// Caso de uso: lista NPCs de uma campanha.
 pub struct ListNpcsUseCase {
     repo: SqliteNpcRepository,
 }
@@ -87,49 +27,85 @@ impl ListNpcsUseCase {
     pub async fn execute(
         &self,
         campaign_id: &str,
-        filters: Option<ListNpcsFilters>,
-    ) -> Result<ListNpcsResponse, crate::error::AppError> {
-        let npcs = self.repo.list_by_campaign(campaign_id).await?;
-
-        let mut npcs: Vec<NpcSummaryDto> = npcs
-            .into_iter()
-            .map(Into::into)
-            .collect();
-
-        // Aplica filtros no frontend-friendly.
-        if let Some(f) = filters {
-            if let Some(disposition) = &f.disposition {
-                npcs.retain(|n| n.disposition == *disposition);
-            }
-            if let Some(status) = &f.status {
-                npcs.retain(|n| n.status == *status);
-            }
-            if let Some(home_location_id) = &f.home_location_id {
-                npcs.retain(|n| n.home_location_id.as_deref() == Some(home_location_id));
-            }
-            if let Some(query) = &f.query {
-                let q = query.to_lowercase();
-                npcs.retain(|npc| {
-                    npc.name.to_lowercase().contains(&q)
-                        || npc
-                            .role_or_title
-                            .as_deref()
-                            .map(|r| r.to_lowercase().contains(&q))
-                            .unwrap_or(false)
-                        || npc
-                            .faction
-                            .as_deref()
-                            .map(|f| f.to_lowercase().contains(&q))
-                            .unwrap_or(false)
-                });
-            }
-        }
-
-        Ok(ListNpcsResponse { npcs })
+        filters: &ListNpcsFilters,
+    ) -> Result<ListNpcsResponse, AppError> {
+        self.repo.list_by_campaign(campaign_id).await
     }
 }
 
-/// Caso de uso: atualizar NPC.
+/// Caso de uso: obtém um NPC pelo ID.
+pub struct GetNpcUseCase {
+    repo: SqliteNpcRepository,
+}
+
+impl GetNpcUseCase {
+    pub fn new(repo: SqliteNpcRepository) -> Self {
+        Self { repo }
+    }
+
+    pub async fn execute(
+        &self,
+        input: GetNpcCommand,
+    ) -> Result<GetNpcResponse, AppError> {
+        let npc = self
+            .repo
+            .find_by_id(&input.id)
+            .await?
+            .ok_or_else(|| AppError::NotFound(format!("NPC não encontrado: {}", input.id)))?;
+        Ok(GetNpcResponse { npc })
+    }
+}
+
+/// Caso de uso: cria um novo NPC.
+pub struct CreateNpcUseCase {
+    repo: SqliteNpcRepository,
+}
+
+impl CreateNpcUseCase {
+    pub fn new(repo: SqliteNpcRepository) -> Self {
+        Self { repo }
+    }
+
+    pub async fn execute(
+        &self,
+        input: CreateNpcCommand,
+    ) -> Result<CreateNpcResponse, AppError> {
+        let disposition = input
+            .disposition
+            .as_deref()
+            .and_then(|s| crate::domain::npc::NpcDisposition::from_str(s))
+            .unwrap_or(crate::domain::npc::NpcDisposition::Desconhecido);
+        let status = input
+            .status
+            .as_deref()
+            .and_then(|s| crate::domain::npc::NpcStatus::from_str(s))
+            .unwrap_or(crate::domain::npc::NpcStatus::Vivo);
+
+        let domain_input = crate::domain::npc::CreateNpcInput {
+            campaign_id: input.campaign_id,
+            name: input.name,
+            role_or_title: input.role_or_title,
+            faction: input.faction,
+            disposition: Some(disposition),
+            status: Some(status),
+            portrait_path: input.portrait_path,
+            token_path: input.token_path,
+            home_location_id: input.home_location_id,
+            voice_and_mannerisms: input.voice_and_mannerisms,
+            appearance_summary: input.appearance_summary,
+            personality_traits: input.personality_traits,
+            motivations: input.motivations,
+            dialogue_qa_json: input.dialogue_qa_json,
+            system_data_json: input.system_data_json,
+            gm_secret_notes: input.gm_secret_notes,
+        };
+
+        let npc = self.repo.create(domain_input).await?;
+        Ok(CreateNpcResponse { npc })
+    }
+}
+
+/// Caso de uso: atualiza um NPC existente.
 pub struct UpdateNpcUseCase {
     repo: SqliteNpcRepository,
 }
@@ -142,25 +118,40 @@ impl UpdateNpcUseCase {
     pub async fn execute(
         &self,
         input: UpdateNpcCommand,
-    ) -> Result<UpdateNpcResponse, crate::error::AppError> {
-        let _existing = self
-            .repo
-            .find_by_id(&input.id)
-            .await?
-            .ok_or_else(|| {
-                crate::error::AppError::NotFound(format!("NPC não encontrado: {}", input.id))
-            })?;
+    ) -> Result<UpdateNpcResponse, AppError> {
+        let disposition = input
+            .disposition
+            .as_deref()
+            .and_then(|s| crate::domain::npc::NpcDisposition::from_str(s));
+        let status = input
+            .status
+            .as_deref()
+            .and_then(|s| crate::domain::npc::NpcStatus::from_str(s));
 
-        let domain_input: UpdateNpcInput = input.into();
+        let domain_input = crate::domain::npc::UpdateNpcInput {
+            name: input.name,
+            role_or_title: input.role_or_title,
+            faction: input.faction,
+            disposition,
+            status,
+            portrait_path: input.portrait_path,
+            token_path: input.token_path,
+            home_location_id: input.home_location_id,
+            voice_and_mannerisms: input.voice_and_mannerisms,
+            appearance_summary: input.appearance_summary,
+            personality_traits: input.personality_traits,
+            motivations: input.motivations,
+            dialogue_qa_json: input.dialogue_qa_json,
+            system_data_json: input.system_data_json,
+            gm_secret_notes: input.gm_secret_notes,
+        };
+
         let npc = self.repo.update(&input.id, domain_input).await?;
-
-        Ok(UpdateNpcResponse {
-            npc: npc.into(),
-        })
+        Ok(UpdateNpcResponse { npc })
     }
 }
 
-/// Caso de uso: excluir NPC.
+/// Caso de uso: exclui um NPC.
 pub struct DeleteNpcUseCase {
     repo: SqliteNpcRepository,
 }
@@ -173,17 +164,8 @@ impl DeleteNpcUseCase {
     pub async fn execute(
         &self,
         input: DeleteNpcCommand,
-    ) -> Result<DeleteNpcResponse, crate::error::AppError> {
-        let _existing = self
-            .repo
-            .find_by_id(&input.id)
-            .await?
-            .ok_or_else(|| {
-                crate::error::AppError::NotFound(format!("NPC não encontrado: {}", input.id))
-            })?;
-
+    ) -> Result<DeleteNpcResponse, AppError> {
         self.repo.delete(&input.id).await?;
-
         Ok(DeleteNpcResponse {
             id: input.id,
             success: true,
@@ -191,7 +173,7 @@ impl DeleteNpcUseCase {
     }
 }
 
-/// Caso de uso: obter detalhes hidratados do NPC (dossiê de interpretação).
+/// Caso de uso: obtém detalhes hidratados do NPC.
 pub struct GetNpcDetailsUseCase {
     repo: SqliteNpcRepository,
 }
@@ -204,81 +186,50 @@ impl GetNpcDetailsUseCase {
     pub async fn execute(
         &self,
         input: GetNpcDetailsCommand,
-    ) -> Result<GetNpcDetailsResponse, crate::error::AppError> {
+    ) -> Result<GetNpcDetailsResponse, AppError> {
         let details = self
             .repo
             .find_details_by_id(&input.npc_id)
             .await?
             .ok_or_else(|| {
-                crate::error::AppError::NotFound(format!(
-                    "NPC não encontrado: {}",
-                    input.npc_id
-                ))
+                AppError::NotFound(format!("NPC não encontrado: {}", input.npc_id))
             })?;
-
-        Ok(GetNpcDetailsResponse {
-            details: NpcDetailsResponse {
-                npc: details.npc.into(),
-                home_location: details.home_location.map(Into::into),
-                linked_quests: details
-                    .linked_quests
-                    .into_iter()
-                    .map(Into::into)
-                    .collect(),
-                dialogue_qa: details
-                    .dialogue_qa
-                    .into_iter()
-                    .map(Into::into)
-                    .collect(),
-            },
-        })
+        Ok(GetNpcDetailsResponse { details })
     }
 }
 
-/// Converte DialogueQaEntry (domain) para DialogueQaEntryDto.
-impl From<crate::domain::npc::DialogueQaEntry> for crate::application::npc::dto::DialogueQaEntryDto {
-    fn from(e: crate::domain::npc::DialogueQaEntry) -> Self {
-        Self {
-            id: e.id,
-            question: e.question,
-            answer: e.answer,
-            topic: e.topic,
-            reveal_condition: e.reveal_condition,
-            revealed: e.revealed,
-            created_at: e.created_at,
-            updated_at: e.updated_at,
-        }
+/// Caso de uso: obtém o stat block compacto de um NPC (Passo 43/50).
+pub struct GetNpcStatBlockTemplateUseCase {
+    repo: SqliteNpcRepository,
+}
+
+impl GetNpcStatBlockTemplateUseCase {
+    pub fn new(repo: SqliteNpcRepository) -> Self {
+        Self { repo }
+    }
+
+    pub async fn execute(
+        &self,
+        input: GetNpcStatBlockTemplateCommand,
+    ) -> Result<GetNpcStatBlockTemplateResponse, AppError> {
+        self.repo.get_stat_block_template(input).await
     }
 }
 
-/// Converte NpcHomeLocation (domain) para NpcHomeLocationDto.
-impl From<crate::domain::npc::NpcHomeLocation> for crate::application::npc::dto::NpcHomeLocationDto {
-    fn from(l: crate::domain::npc::NpcHomeLocation) -> Self {
-        Self {
-            id: l.id,
-            name: l.name,
-            location_type: l.location_type,
-        }
+/// Caso de uso: instancia um NPC na batalha ativa (Passo 43/50).
+pub struct SpawnNpcIntoActiveBattleUseCase {
+    repo: SqliteNpcRepository,
+}
+
+impl SpawnNpcIntoActiveBattleUseCase {
+    pub fn new(repo: SqliteNpcRepository) -> Self {
+        Self { repo }
     }
-}
 
-/// Converte LinkedNpcQuest (domain) para LinkedNpcQuestDto.
-impl From<crate::domain::npc::LinkedNpcQuest> for crate::application::npc::dto::LinkedNpcQuestDto {
-    fn from(q: crate::domain::npc::LinkedNpcQuest) -> Self {
-        Self {
-            id: q.id,
-            title: q.title,
-            status: q.status,
-        }
+    pub async fn execute(
+        &self,
+        input: SpawnNpcIntoActiveBattleCommand,
+    ) -> Result<SpawnNpcIntoActiveBattleResponse, AppError> {
+        self.repo.spawn_npc_into_active_battle(input).await
     }
-}
-
-/// Converte NpcDisposition para string para uso em casos de uso.
-pub fn npc_disposition_to_str(disposition: NpcDisposition) -> &'static str {
-    disposition.as_str()
-}
-
-/// Converte NpcStatus para string para uso em casos de uso.
-pub fn npc_status_to_str(status: NpcStatus) -> &'static str {
-    status.as_str()
 }

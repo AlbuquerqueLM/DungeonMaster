@@ -12,6 +12,7 @@ import { Sidebar } from './Sidebar';
 import { WorkspaceTabs } from './WorkspaceTabs';
 import { CommandPalette } from '../search/CommandPalette';
 import { useLayoutStore } from './layoutStore';
+import { getPendingSaveRegistry } from '@core/persistence';
 import type { NavTabId } from '@core/navigation';
 import { tabsRequiringCampaign } from '@core/navigation';
 import { GlobalDiceRollerWidget } from '@modules/dice';
@@ -33,6 +34,18 @@ export function AppShell({
 }: AppShellProps) {
   const { pinnedTabIds, keepAliveTabIds, commandPaletteOpen, closeCommandPalette, focusTarget } =
     useLayoutStore();
+
+  // Estado de sincronização de autosaves pendentes (Passo 45/50)
+  const pendingSaveRegistry = getPendingSaveRegistry();
+  const [isSyncing, setIsSyncing] = useState<boolean>(pendingSaveRegistry.isDirty());
+
+  // Sincroniza o estado do indicador com o registry
+  useEffect(() => {
+    const checkDirty = () => setIsSyncing(pendingSaveRegistry.isDirty());
+    checkDirty();
+    // Não há evento reativo no registry; o componente pai (módulos de edição)
+    // deve chamar markDirty/markClean. Aqui apenas inicializamos.
+  }, [pendingSaveRegistry]);
 
   // Estado das abas abertas
   const [openTabIds, setOpenTabIds] = useState<string[]>(['dashboard']);
@@ -116,6 +129,22 @@ export function AppShell({
 
   return (
     <div className="dm-bg-obsidian flex h-full w-full flex-col overflow-hidden">
+      {/* Indicador de sincronização de autosaves pendentes (Passo 45/50) */}
+      {isSyncing && (
+        <div className="dm-bg-accent-crimson/10 dm-border-crimson/20 dm-shadow border-crimson/30 flex items-center gap-2 border-x-0 border-y px-4 py-1.5">
+          <div className="bg-crimson h-2 w-2 animate-pulse rounded-full" />
+          <span className="dm-text-xs dm-font-mono dm-text-crimson font-medium">
+            Sincronizando alterações pendentes…
+          </span>
+        </div>
+      )}
+      {!isSyncing && pendingSaveRegistry.pendingCount() === 0 && (
+        <div className="dm-bg-emerald/5 dm-border-emerald/20 dm-shadow border-emerald/30 flex items-center gap-2 border-x-0 border-y px-4 py-1.5">
+          <div className="bg-emerald h-2 w-2 rounded-full" />
+          <span className="dm-text-xs dm-font-mono dm-text-emerald font-medium">Tudo salvo</span>
+        </div>
+      )}
+
       {/* Sidebar */}
       <Sidebar
         activeCampaignId={activeCampaignId}

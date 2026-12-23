@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 description = "DungeonMaster backend — Tauri v2, Rust Edition 2021"
 
+[lib]
+name = "dungeonmaster_backend"
+path = "src/lib.rs"
+
 [dependencies]
 tauri = "2"
 serde = { version = "1", features = ["derive"] }
@@ -38,8 +42,35 @@ rust-embed = "6"
 mime_guess = "2"
 qrcode = "1"
 
+[dev-dependencies]
+tempfile = "3"
+
+[[test]]
+name = "persistence_and_backup_tests"
+path = "tests/persistence_and_backup_tests.rs"
+
+[[test]]
+name = "fts5_search_and_hierarchy_tests"
+path = "tests/fts5_search_and_hierarchy_tests.rs"
+
+[[test]]
+name = "combat_and_rules_tests"
+path = "tests/combat_and_rules_tests.rs"
+
+[[test]]
+name = "live_server_security_tests"
+path = "tests/live_server_security_tests.rs"
+
+[[test]]
+name = "dmpack_portability_tests"
+path = "tests/dmpack_portability_tests.rs"
+
 [profile.dev]
 opt-level = 1
 
 [profile.release]
+panic = "abort"
+codegen-units = 1
+lto = "thin"
 opt-level = 3
+strip = "symbols"

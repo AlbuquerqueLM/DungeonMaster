@@ -14,6 +14,7 @@ interface CampaignHubProps {
   campaigns: CampaignSummary[];
   activeCampaignId: string | null;
   onCreate: () => void;
+  onCreateDemo: () => void;
   onEdit: (campaign: CampaignSummary) => void;
   onDelete: (campaign: CampaignSummary) => void;
   onSelect: (campaign: CampaignSummary) => void;
@@ -24,6 +25,7 @@ export function CampaignHub({
   campaigns,
   activeCampaignId,
   onCreate,
+  onCreateDemo,
   onEdit,
   onDelete,
   onSelect,
@@ -46,6 +48,15 @@ export function CampaignHub({
           <div className="flex gap-2">
             <Button variant="primary-gold" size="lg" onClick={onCreate} leftIcon="⚔️">
               Nova Campanha
+            </Button>
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={onCreateDemo}
+              leftIcon="🎲"
+              className="dm-bg-elevated hover:dm-bg-interactive dm-text-secondary hover:dm-text-primary"
+            >
+              Criar Campanha de Demonstração
             </Button>
             <Button variant="outline" size="lg" onClick={() => setImporting(true)} leftIcon="📦">
               Importar Campanha (.dmpack)
@@ -74,9 +85,6 @@ export function CampaignHub({
                 onSelect={() => onSelect(campaign)}
                 onEdit={() => setEditingCampaign(campaign)}
                 onDelete={() => setDeletingCampaign(campaign)}
-                onExport={() => {
-                  // O ExportDmpackButton já lida com o diálogo de salvar internamente
-                }}
               />
             ))}
           </div>

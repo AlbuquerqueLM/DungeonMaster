@@ -1,8 +1,11 @@
 /* ============================================================================
-   DungeonMaster — Motor de Visibilidade 2D (Passo 23/50)
+   DungeonMaster — Motor de Visibilidade 2D (Passo 23/50 + 44/50)
    Varredura angular com interseção raio-segmento para cálculo de polígono
    de visão / iluminação dinâmica sobre paredes vetoriais.
    Determinístico: mesmos inputs produzem mesmos outputs.
+   Otimizações do Passo 44/50:
+   - SpatialGridHash para redução de O(N) para próximo de O(1) por raio.
+   - VisibilityEngine com dirty flag: recalcula apenas quando paredes/luzes mudam.
    ============================================================================ */
 
 /* --------------------------------------------------------------------------  
@@ -28,6 +31,8 @@ export interface VisionWall {
 
 const EPS = 1e-4;
 const TAU = Math.PI * 2;
+
+import { SpatialGridHash } from './spatialGridHash';
 
 /* --------------------------------------------------------------------------  
    Utilitários matemáticos
@@ -281,4 +286,210 @@ export function computeRevealedCells(
   }
 
   return revealed;
+}
+
+/* --------------------------------------------------------------------------  
+   VisibilityEngine — Motor com Dirty Flag e Spatial Grid Hash (Passo 44/50)
+   Wrapper que adiciona memoização e indexação espacial ao motor de visibilidade.
+   Recalcula apenas quando paredes ou luzes mudam, nunca a cada frame ocioso.
+   -------------------------------------------------------------------------- */
+
+export interface VisibilityEngineConfig {
+  cellSize?: number;
+  maxRadius?: number;
+}
+
+export const DEFAULT_VISIBILITY_ENGINE_CONFIG: VisibilityEngineConfig = {
+  cellSize: 256,
+  maxRadius: 2000,
+};
+
+/**
+ * Motor de visibilidade com dirty flag e SpatialGridHash.
+ *
+ * Uso:
+ *   const engine = new VisibilityEngine(walls, maxRadius);
+ *   const poly = engine.computeVisibility(source); // Cache hit se paredes não mudaram
+ *   engine.updateWalls(newWalls); // Invalida cache e reconstrói índice espacial
+ *   engine.dispose(); // Limpa recursos
+ */
+export class VisibilityEngine {
+  private gridHash: SpatialGridHash;
+  private walls: VisionWall[];
+  private maxRadius: number;
+  private dirty = true;
+  private cacheKey: string | null = null;
+  private cachedPolygon: Point[] | null = null;
+
+  constructor(
+    walls: VisionWall[],
+    maxRadius: number = DEFAULT_VISIBILITY_ENGINE_CONFIG.maxRadius!,
+    cellSize: number = DEFAULT_VISIBILITY_ENGINE_CONFIG.cellSize!
+  ) {
+    this.maxRadius = maxRadius;
+    this.walls = walls.filter((w) => w.blocks_vision);
+    this.gridHash = new SpatialGridHash({ cellSize });
+    this.buildGrid();
+  }
+
+  /* --------------------------------------------------------------------------
+     Atualiza as paredes e invalida o cache.
+     Chamar quando uma porta abre/fecha (toggle_battle_door) ou uma parede é editada.
+     -------------------------------------------------------------------------- */
+
+  updateWalls(walls: VisionWall[]): void {
+    this.walls = walls.filter((w) => w.blocks_vision);
+    this.dirty = true;
+    this.cacheKey = null;
+    this.cachedPolygon = null;
+    this.buildGrid();
+  }
+
+  /* --------------------------------------------------------------------------
+     Adiciona uma única parede e invalida o cache.
+     -------------------------------------------------------------------------- */
+
+  addWall(wall: VisionWall): void {
+    if (!wall.blocks_vision) return;
+    this.walls.push(wall);
+    this.dirty = true;
+    this.cacheKey = null;
+    this.cachedPolygon = null;
+    this.gridHash.addWall(wall);
+  }
+
+  /* --------------------------------------------------------------------------
+     Remove uma parede e invalida o cache.
+     -------------------------------------------------------------------------- */
+
+  removeWall(wall: VisionWall): void {
+    const idx = this.walls.indexOf(wall);
+    if (idx >= 0) {
+      this.walls.splice(idx, 1);
+      this.dirty = true;
+      this.cacheKey = null;
+      this.cachedPolygon = null;
+      this.gridHash.removeWall(wall);
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+     Calcula o polígono de visibilidade com cache por dirty flag.
+     Se as paredes não mudaram desde a última consulta com os mesmos parâmetros,
+     retorna o resultado em cache em O(1).
+     -------------------------------------------------------------------------- */
+
+  computeVisibility(source: Point, maxRadius?: number, startAngle = 0, endAngle = TAU): Point[] {
+    const radius = maxRadius ?? this.maxRadius;
+    const key = `${source.x},${source.y},${radius},${startAngle},${endAngle}`;
+
+    if (!this.dirty && this.cacheKey === key && this.cachedPolygon) {
+      return this.cachedPolygon;
+    }
+
+    // Se o cache está sujo ou a chave mudou, recalcula usando o grid hash.
+    const visionWalls = this.dirty
+      ? this.walls
+      : this.gridHash.queryCircle(source.x, source.y, radius);
+
+    const polygon = computeVisibilityPolygon(source, visionWalls, radius, startAngle, endAngle);
+
+    if (!this.dirty) {
+      this.cacheKey = key;
+      this.cachedPolygon = polygon;
+    }
+
+    return polygon;
+  }
+
+  /* --------------------------------------------------------------------------
+     Testa se um ponto é visível, usando o grid hash para limitar paredes testadas.
+     -------------------------------------------------------------------------- */
+
+  isPointVisible(source: Point, target: Point, maxRadius?: number): boolean {
+    const radius = maxRadius ?? this.maxRadius;
+    const dx = target.x - source.x;
+    const dy = target.y - source.y;
+    const d = Math.hypot(dx, dy);
+
+    if (d === 0) return true;
+    if (d > radius) return false;
+
+    const dir = { x: dx / d, y: dy / d };
+
+    // Usa o grid hash para buscar apenas paredes próximas ao segmento.
+    const nearbyWalls = this.dirty
+      ? this.walls
+      : this.gridHash.queryCircle(source.x, source.y, radius);
+
+    const visionWalls = nearbyWalls.filter((w) => w.blocks_vision);
+
+    for (const w of visionWalls) {
+      const hit = raySegmentIntersection(source, dir, w);
+      if (hit && hit.t < d - EPS) return false;
+    }
+
+    return true;
+  }
+
+  /* --------------------------------------------------------------------------
+     Gera células reveladas (grade quadrada) com cache.
+     -------------------------------------------------------------------------- */
+
+  computeRevealedCells(
+    source: Point,
+    cellSize: number,
+    cols: number,
+    rows: number,
+    revealRadius: number
+  ): string[] {
+    const poly = this.computeVisibility(source, revealRadius);
+    const revealed: string[] = [];
+    const radius2 = revealRadius * revealRadius;
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cx = c * cellSize + cellSize / 2;
+        const cy = r * cellSize + cellSize / 2;
+        if (dist2(source, { x: cx, y: cy }) > radius2) continue;
+        if (pointInPolygon({ x: cx, y: cy }, poly)) revealed.push(`${c},${r}`);
+      }
+    }
+
+    return revealed;
+  }
+
+  /* --------------------------------------------------------------------------
+     Estatísticas para diagnóstico.
+     -------------------------------------------------------------------------- */
+
+  getStats() {
+    return {
+      wallCount: this.walls.length,
+      gridStats: this.gridHash.getStats(),
+      dirty: this.dirty,
+      cached: this.cachedPolygon !== null,
+    };
+  }
+
+  /* --------------------------------------------------------------------------
+     Libera recursos.
+     -------------------------------------------------------------------------- */
+
+  dispose(): void {
+    this.walls = [];
+    this.gridHash = new SpatialGridHash({ cellSize: DEFAULT_VISIBILITY_ENGINE_CONFIG.cellSize! });
+    this.dirty = true;
+    this.cacheKey = null;
+    this.cachedPolygon = null;
+  }
+
+  /* --------------------------------------------------------------------------
+     Privados.
+     -------------------------------------------------------------------------- */
+
+  private buildGrid(): void {
+    this.gridHash.setWalls(this.walls);
+    this.dirty = false;
+  }
 }

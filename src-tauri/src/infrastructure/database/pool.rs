@@ -1,14 +1,34 @@
-use std::time::Duration;
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use sqlx::SqlitePool;
 
 use crate::error::AppError;
 
-/// Wrapper do pool de conexões SQLite com tuning de alta concorrência.
+/// Wrapper do pool de conexões SQLite com tuning de alta concorrência e
+/// telemetria de desempenho (Passo 44/50).
 #[derive(Debug, Clone)]
 pub struct DatabasePool {
     pub inner: SqlitePool,
+    /// Tempos de execução de queries para diagnóstico de performance.
+    pub query_timings: Mutex<HashMap<String, QueryTimingInfo>>,
+}
+
+/// Informação de tempo de uma query individual.
+#[derive(Debug, Clone, Default)]
+pub struct QueryTimingInfo {
+    pub count: u64,
+    pub total_ms: f64,
+    pub max_ms: f64,
+    pub last_ms: f64,
+}
+
+impl QueryTimingInfo {
+    pub fn avg_ms(&self) -> f64 {
+        if self.count == 0 { 0.0 } else { self.total_ms / self.count as f64 }
+    }
 }
 
 impl DatabasePool {
@@ -33,7 +53,29 @@ impl DatabasePool {
         // estão nas options; aplicamos o restante explicitamente por conexão).
         Self::apply_pragmas(&pool).await?;
 
-        Ok(Self { inner: pool })
+        Ok(Self { inner: pool, query_timings: Mutex::new(HashMap::new()) })
+    }
+
+    /// Registra o tempo de execução de uma query para diagnóstico de performance.
+    /// Chamado pelos repositórios após operações de escrita frequente
+    /// (save_narration_canvas_state, save_spreadsheet_data, move_combatant_token).
+    pub fn record_query_timing(&self, query_name: &str, duration_ms: f64) {
+        let mut timings = self.query_timings.lock().unwrap();
+        let entry = timings
+            .entry(query_name.to_string())
+            .or_insert_with(QueryTimingInfo::default);
+        entry.count += 1;
+        entry.total_ms += duration_ms;
+        entry.last_ms = duration_ms;
+        if duration_ms > entry.max_ms {
+            entry.max_ms = duration_ms;
+        }
+    }
+
+    /// Retorna diagnóstico de todas as queries registradas.
+    pub fn get_query_diagnostics(&self) -> Vec<(String, QueryTimingInfo)> {
+        let timings = self.query_timings.lock().unwrap();
+        timings.iter().map(|(k, v)| (k.clone(), v.clone())).collect()
     }
 
     pub async fn apply_pragmas(pool: &SqlitePool) -> Result<(), AppError> {
@@ -106,5 +148,20 @@ impl DatabasePool {
             .await
             .map_err(|e| AppError::Infrastructure(format!("falha ao ler journal_mode: {e}")))?;
         Ok(row.0.to_lowercase() == "wal")
+    }
+
+    /// Executa PRAGMA wal_checkpoint(TRUNCATE) para consolidar o arquivo -wal
+    /// diretamente no banco principal dungeonmaster.sqlite.
+    /// Chamado no encerramento gracioso (Passo 45/50).
+    pub async fn wal_checkpoint_truncate(&self) -> Result<(), AppError> {
+        let row: (i64, i64, i64) = sqlx::query_as("PRAGMA wal_checkpoint(TRUNCATE);")
+            .fetch_one(&self.inner)
+            .await
+            .map_err(|e| AppError::Infrastructure(format!("falha ao executar wal_checkpoint(TRUNCATE): {e}")))?;
+        tracing::info!(
+            "wal_checkpoint(TRUNCATE): busy={} logged={} checkpointed={}",
+            row.0, row.1, row.2
+        );
+        Ok(())
     }
 }

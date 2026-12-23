@@ -7,6 +7,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppShell } from '@shared/components/layout';
 import { GlobalDiceRollerWidget } from '@modules/dice';
+import { ToastContainer } from '@shared/components/ui/ToastContainer';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -35,6 +36,7 @@ const MOCK_COMBATANTS_COUNT = 4;
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <ToastContainer />
       <AppShell
         activeCampaignId={MOCK_ACTIVE_CAMPAIGN.id}
         activeCampaignName={MOCK_ACTIVE_CAMPAIGN.name}

@@ -231,17 +231,24 @@ impl BattleRepository for SqliteCombatRepository {
 
         let now = Utc::now().to_rfc3339();
 
-        // Atualiza a posiÃƒÂ§ÃƒÂ£o do combatente.
-        sqlx::query(
+        // Atualiza a posiÃƒÂ§ÃƒÂ£o do combatente usando prepared statement (Passo 44/50).
+        let start = std::time::Instant::now();
+        let mut stmt = sqlx::query(
             "UPDATE combatants\n               SET grid_x = ?3, grid_y = ?4, updated_at = ?5\n               WHERE id = ?1 AND battle_id = ?2",
         )
-        .bind(&input.combatant_id)
-        .bind(&input.battle_id)
-        .bind(input.target_grid_x)
-        .bind(input.target_grid_y)
-        .bind(&now)
-        .execute(&self.pool.inner)
-        .await?;
+        .prepare(&self.pool.inner)
+        .await
+        .map_err(|e| AppError::Infrastructure(format!("falha ao preparar statement: {e}")))?;
+        stmt.bind(&input.combatant_id)
+            .bind(&input.battle_id)
+            .bind(input.target_grid_x)
+            .bind(input.target_grid_y)
+            .bind(&now)
+            .execute(&self.pool.inner)
+            .await
+            .map_err(|e| AppError::Infrastructure(format!("falha ao atualizar combatente: {e}")))?;
+        let duration_ms = start.elapsed().as_secs_f64() * 1000.0;
+        self.pool.record_query_timing("move_combatant_token", duration_ms);
 
         // Retorna o combatente atualizado.
         self.find_combatant_by_id(&input.combatant_id)
@@ -330,29 +337,40 @@ impl BattleRepository for SqliteCombatRepository {
         let initiative = input.initiative.unwrap_or(0);
         let conditions_json = input.conditions_json.unwrap_or_else(|| "[]".to_string());
 
-        sqlx::query(
+        // Insere o combatente usando prepared statement (Passo 44/50).
+        let start = std::time::Instant::now();
+        let mut stmt = sqlx::query(
             r#"INSERT INTO combatants (
                 id, battle_id, name, faction, grid_x, grid_y,
                 width_cells, height_cells, token_path, hp, max_hp,
                 ac, initiative, conditions_json, is_alive, created_at, updated_at
              ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)"#,
         )
-        .bind(&id)
-        .bind(&input.battle_id)
-        .bind(&input.name)
-        .bind(&faction)
-        .bind(input.grid_x)
-        .bind(input.grid_y)
-        .bind(width_cells)
-        .bind(height_cells)
-        .bind(&input.token_path)
-        .bind(hp)
-        .bind(max_hp)
-        .bind(ac)
-        .bind(initiative)
-        .bind(&conditions_json)
-        .bind(true)
-        .bind(&now)
+        .prepare(&self.pool.inner)
+        .await
+        .map_err(|e| AppError::Infrastructure(format!("falha ao preparar statement: {e}")))?;
+        stmt.bind(&id)
+            .bind(&input.battle_id)
+            .bind(&input.name)
+            .bind(&faction)
+            .bind(input.grid_x)
+            .bind(input.grid_y)
+            .bind(width_cells)
+            .bind(height_cells)
+            .bind(&input.token_path)
+            .bind(hp)
+            .bind(max_hp)
+            .bind(ac)
+            .bind(initiative)
+            .bind(&conditions_json)
+            .bind(true)
+            .bind(&now)
+            .bind(&now)
+            .execute(&self.pool.inner)
+            .await
+            .map_err(|e| AppError::Infrastructure(format!("falha ao inserir combatente: {e}")))?;
+        let duration_ms = start.elapsed().as_secs_f64() * 1000.0;
+        self.pool.record_query_timing("add_combatant", duration_ms);
         .bind(&now)
         .execute(&self.pool.inner)
         .await?;

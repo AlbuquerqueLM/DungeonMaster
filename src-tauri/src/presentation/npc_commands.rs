@@ -7,11 +7,14 @@ use crate::app_state::AppState;
 use crate::application::npc::dto::{
     CreateNpcCommand, CreateNpcResponse, DeleteNpcCommand, DeleteNpcResponse,
     GetNpcCommand, GetNpcDetailsCommand, GetNpcDetailsResponse, GetNpcResponse,
-    ListNpcsFilters, ListNpcsResponse, UpdateNpcCommand, UpdateNpcResponse,
+    GetNpcStatBlockTemplateCommand, GetNpcStatBlockTemplateResponse,
+    ListNpcsFilters, ListNpcsResponse, SpawnNpcIntoActiveBattleCommand,
+    SpawnNpcIntoActiveBattleResponse, UpdateNpcCommand, UpdateNpcResponse,
 };
 use crate::application::npc::use_cases::{
     CreateNpcUseCase, DeleteNpcUseCase, GetNpcDetailsUseCase, GetNpcUseCase,
-    ListNpcsUseCase, UpdateNpcUseCase,
+    GetNpcStatBlockTemplateUseCase, ListNpcsUseCase, SpawnNpcIntoActiveBattleUseCase,
+    UpdateNpcUseCase,
 };
 use crate::error::AppError;
 
@@ -98,4 +101,32 @@ pub async fn get_npc_details(
     );
     let use_case = GetNpcDetailsUseCase::new(repo);
     use_case.execute(GetNpcDetailsCommand { npc_id }).await
+}
+
+/// Comando IPC: obtém o stat block compacto de um NPC.
+#[tauri::command]
+pub async fn get_npc_stat_block_template(
+    state: tauri::State<'_, AppState>,
+    npc_id: String,
+) -> Result<GetNpcStatBlockTemplateResponse, AppError> {
+    let app_state = state.inner();
+    let repo = crate::infrastructure::database::npc_repository::SqliteNpcRepository::new(
+        app_state.db.clone(),
+    );
+    let use_case = GetNpcStatBlockTemplateUseCase::new(repo);
+    use_case.execute(GetNpcStatBlockTemplateCommand { npc_id }).await
+}
+
+/// Comando IPC: instancia um ou mais exemplares de um NPC na batalha ativa.
+#[tauri::command]
+pub async fn spawn_npc_into_active_battle(
+    state: tauri::State<'_, AppState>,
+    input: SpawnNpcIntoActiveBattleCommand,
+) -> Result<SpawnNpcIntoActiveBattleResponse, AppError> {
+    let app_state = state.inner();
+    let repo = crate::infrastructure::database::npc_repository::SqliteNpcRepository::new(
+        app_state.db.clone(),
+    );
+    let use_case = SpawnNpcIntoActiveBattleUseCase::new(repo);
+    use_case.execute(input).await
 }

@@ -238,6 +238,28 @@
 }
 
 /* ============================================================================
+   Foco visível para navegação por teclado (Passo 48/50)
+   ============================================================================ */
+
+:focus-visible {
+  outline: 2px solid var(--dm-accent-gold);
+  outline-offset: 2px;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible,
+[role='button']:focus-visible,
+[role='tab']:focus-visible,
+[role='menuitem']:focus-visible {
+  outline: 2px solid var(--dm-accent-gold);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(212, 175, 55, 0.25);
+}
+
+/* ============================================================================
    Animações de entrada/saída (usadas por Modal, Drawer, Tooltip)
    ============================================================================ */
 

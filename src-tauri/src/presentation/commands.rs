@@ -406,3 +406,14 @@ pub async fn delete_character_sheet(
     use_case.execute(input).await
 }
 
+/// Comando IPC: sinaliza que o frontend finalizou o flush de autosaves pendentes.
+/// Chamado pelo frontend após receber o evento `app:before_close_flush`.
+#[tauri::command]
+pub async fn flush_pending_saves() -> Result<(), AppError> {
+    // O frontend já executou PendingSaveRegistry.flushAll() antes de chamar este comando.
+    // Aqui apenas confirmamos o recebimento para que o backend possa prosseguir com
+    // o wal_checkpoint e encerramento gracioso.
+    tracing::info!("flush_pending_saves: frontend confirmou flush de autosaves pendentes");
+    Ok(())
+}
+

@@ -12,6 +12,7 @@ import { Panel } from '@shared/components/ui';
 import { RpgIcon } from '@shared/components/icons';
 import { Copy } from 'lucide-react';
 import type { Npc, NpcTab, DialogueQaEntry } from '../types';
+import { NpcCombatStatBlock } from './NpcCombatStatBlock';
 
 const TAB_LABELS: Record<NpcTab, string> = {
   identidade: 'Identidade',
@@ -24,13 +25,32 @@ interface NpcDossierProps {
 }
 
 export function NpcDossier({ className }: NpcDossierProps) {
-  const { details, activeNpc, isLoading, fetchDetails, updateNpc } = useNpcStore((s) => ({
+  const {
+    details,
+    activeNpc,
+    isLoading,
+    fetchDetails,
+    updateNpc,
+    statBlock,
+    isStatBlockLoading,
+    fetchStatBlock,
+    spawnNpcInBattle,
+    spawnResult,
+    isSpawning,
+  } = useNpcStore((s) => ({
     details: s.details,
     activeNpc: s.activeNpc,
     isLoading: s.isLoading,
     fetchDetails: s.fetchDetails,
     updateNpc: s.updateNpc,
+    statBlock: s.statBlock,
+    isStatBlockLoading: s.isStatBlockLoading,
+    fetchStatBlock: s.fetchStatBlock,
+    spawnNpcInBattle: s.spawnNpcInBattle,
+    spawnResult: s.spawnResult,
+    isSpawning: s.isSpawning,
   }));
+  const spawnError = useNpcStore((s) => s.error);
 
   const currentNpc: Npc = details?.npc ?? activeNpc!;
 
@@ -66,6 +86,13 @@ export function NpcDossier({ className }: NpcDossierProps) {
     // Carrega os detalhes hidratados (Q&A, local, missões).
     fetchDetails(activeNpc.id);
   }, [activeNpc, fetchDetails]);
+
+  // Carrega o stat block quando a aba de Combate é aberta.
+  useEffect(() => {
+    if (activeTab === 'combate' && activeNpc) {
+      fetchStatBlock(activeNpc.id);
+    }
+  }, [activeTab, activeNpc, fetchStatBlock]);
 
   const handleUpdate = useCallback(async () => {
     if (!currentNpc) return;
@@ -414,7 +441,20 @@ export function NpcDossier({ className }: NpcDossierProps) {
               npcName={currentNpc.name}
             />
           )}
-          {activeTab === 'combate' && <NpcCombatAttributes npc={currentNpc} />}
+          {activeTab === 'combate' && (
+            <NpcCombatStatBlock
+              npc={currentNpc}
+              systemType="ADD_2E"
+              statBlock={statBlock}
+              isStatBlockLoading={isStatBlockLoading}
+              spawnResult={spawnResult}
+              isSpawning={isSpawning}
+              spawnError={spawnError}
+              onSpawn={(campaignId, npcId, quantity) =>
+                spawnNpcInBattle(campaignId, npcId, quantity)
+              }
+            />
+          )}
         </div>
       </div>
     </div>
@@ -520,24 +560,5 @@ function NpcDialogueQaSection({
 }
 
 /* ============================================================================
-   NpcCombatAttributes — Atributos de Combate
+   Fim do NpcDossier
    ============================================================================ */
-
-function NpcCombatAttributes({ npc }: { npc: Npc }) {
-  return (
-    <Panel header="Atributos de Combate">
-      <div className="dm-bg-obsidian dm-border-subtle rounded-md border p-4">
-        <div className="dm-text-muted dm-text-xs py-8 text-center">
-          Atributos de combate do sistema de regras da campanha.
-          <br />
-          Edite o JSON do sistema na ficha do personagem para definir PV, CA, THAC0, Vitalidade ou
-          Fadiga conforme o sistema ativo.
-        </div>
-        <div className="dm-text-[10px] dm-text-muted mt-4">
-          system_data_json:{' '}
-          <span className="dm-text-xs dm-font-mono truncate">{npc.system_data_json}</span>
-        </div>
-      </div>
-    </Panel>
-  );
-}

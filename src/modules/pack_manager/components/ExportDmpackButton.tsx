@@ -8,20 +8,22 @@ import { exportCampaignDmpack } from '../ipc';
 import { usePackManagerStore } from '../store';
 import { useCallback, useRef, useState } from 'react';
 
+interface TauriFile extends File {
+  path: string;
+}
+
 interface ExportDmpackButtonProps {
   campaignId: string;
   campaignName: string;
 }
 
-export function ExportDmpackButton({ campaignId, campaignName }: ExportDmpackButtonProps) {
-  const { startOperation, setError, completeOperation, resetOperation } =
-    usePackManagerStore();
+export function ExportDmpackButton({ campaignId }: ExportDmpackButtonProps) {
+  const { startOperation, setError, completeOperation, resetOperation } = usePackManagerStore();
   const [destinationPath, setDestinationPath] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleExport = useCallback(async () => {
     if (!destinationPath) {
-      // Abre input de ficheiro oculto para escolher destino (simula "Salvar como")
       fileInputRef.current?.click();
       return;
     }
@@ -45,13 +47,12 @@ export function ExportDmpackButton({ campaignId, campaignName }: ExportDmpackBut
       const message = err instanceof Error ? err.message : 'Erro desconhecido ao exportar.';
       setError(message);
     }
-  }, [campaignId, campaignName, destinationPath, resetOperation, startOperation, setError, completeOperation]);
+  }, [campaignId, destinationPath, resetOperation, startOperation, setError, completeOperation]);
 
   const handleFileChoose = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
-      // Usa o caminho do ficheiro selecionado como destino (ou o diretório pai)
-      setDestinationPath((file as any).path);
+      setDestinationPath((file as TauriFile).path);
     }
     event.target.value = '';
   }, []);
@@ -70,18 +71,16 @@ export function ExportDmpackButton({ campaignId, campaignName }: ExportDmpackBut
       >
         Exportar (.dmpack)
       </Button>
-      {running && (
-        <span className="dm-text-xs dm-text-muted animate-pulse">Compactando…</span>
-      )}
+      {running && <span className="dm-text-xs dm-text-muted animate-pulse">Compactando…</span>}
       <input
         ref={fileInputRef}
         type="file"
-        {...{ webkitdirectory: true } as any}
+        {...({ webkitdirectory: true } as React.InputHTMLAttributes<HTMLInputElement>)}
         onChange={handleFileChoose}
         className="hidden"
       />
       {destinationPath && (
-        <span className="dm-text-xs dm-text-muted truncate max-w-xs" title={destinationPath}>
+        <span className="dm-text-xs dm-text-muted max-w-xs truncate" title={destinationPath}>
           📁 {destinationPath.split(/[/\\]/).pop() ?? destinationPath}
         </span>
       )}

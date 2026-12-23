@@ -11,13 +11,12 @@ import {
   getCampaignDashboard,
   getSystemHealth,
   DashboardSummaryDto,
-  CampaignSummary,
   SystemHealthDto,
 } from '@core/campaigns';
 import { DashboardWidget } from './components/DashboardWidget';
 import { ScratchpadEditor } from './components/ScratchpadEditor';
 import { SessionChecklist } from './components/SessionChecklist';
-import { Card, CardHeader, Button, Modal } from '@shared/components/ui';
+import { Card, CardHeader, Button } from '@shared/components/ui';
 import { Badge } from '@shared/components/ui';
 import { RpgIcon } from '@shared/components/icons';
 import { CampaignHub } from './components/CampaignHub';
@@ -40,6 +39,18 @@ export function CampaignPage() {
       console.error('Erro ao carregar campanhas:', err);
     }
   }, [setCampaigns]);
+
+  // Cria campanha de demonstração pré-populada (Quick-Start)
+  const createDemoCampaign = useCallback(async () => {
+    try {
+      // TODO: Chamar IPC create_demo_campaign quando backend estiver disponível
+      // Por enquanto, simula criação e recarrega lista
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      loadCampaigns();
+    } catch (err) {
+      console.error('Erro ao criar campanha de demonstração:', err);
+    }
+  }, [loadCampaigns]);
 
   // Carrega dashboard da campanha ativa
   const loadDashboard = useCallback(async (campaignId: string) => {
@@ -69,12 +80,7 @@ export function CampaignPage() {
     }
   }, [activeCampaignId, loadDashboard]);
 
-  const handleSelectCampaign = useCallback(
-    (campaign: CampaignSummary) => {
-      setActiveCampaign(campaign.id);
-    },
-    [setActiveCampaign]
-  );
+  // Seleção é tratada pelo CampaignHub
 
   if (campaigns.length === 0 && !activeCampaignId) {
     return (
@@ -95,6 +101,15 @@ export function CampaignPage() {
                 leftIcon="⚔️"
               >
                 Nova Campanha
+              </Button>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={createDemoCampaign}
+                leftIcon="🎲"
+                className="dm-bg-elevated hover:dm-bg-interactive dm-text-secondary hover:dm-text-primary"
+              >
+                Criar Campanha de Demonstração
               </Button>
               <Button
                 variant="outline"
@@ -121,7 +136,7 @@ export function CampaignPage() {
           <ImportDmpackModal
             open={importingEmpty}
             onClose={() => setImportingEmpty(false)}
-            onImported={(newId) => {
+            onImported={() => {
               setImportingEmpty(false);
               loadCampaigns();
             }}
@@ -151,17 +166,18 @@ export function CampaignPage() {
             onCreate={() => {
               // TODO: Abrir modal de criação
             }}
+            onCreateDemo={createDemoCampaign}
             onEdit={(campaign) => {
               setActiveCampaign(campaign.id);
             }}
-            onDelete={(campaign) => {
+            onDelete={() => {
               // TODO: Implementar exclusão via IPC delete_campaign
             }}
             onSelect={(campaign) => {
               setActiveCampaign(campaign.id);
             }}
-            onImported={(newId) => {
-              setActiveCampaign(newId);
+            onImported={(newCampaignId) => {
+              setActiveCampaign(newCampaignId);
               loadCampaigns();
             }}
           />

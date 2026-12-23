@@ -15,19 +15,26 @@ import {
 import { usePackManagerStore } from '../store';
 import type { DmpackInspectResult } from '../types';
 
+interface TauriFile extends File {
+  path: string;
+}
+
 interface ImportDmpackModalProps {
   open: boolean;
   onClose: () => void;
   onImported: (newCampaignId: string) => void;
 }
 
-export function ImportDmpackModal({
-  open,
-  onClose,
-  onImported,
-}: ImportDmpackModalProps) {
-  const { operation, startOperation, updateProgress, setError, completeOperation, resetOperation, setOperationKind } =
-    usePackManagerStore();
+export function ImportDmpackModal({ open, onClose, onImported }: ImportDmpackModalProps) {
+  const {
+    operation,
+    startOperation,
+    updateProgress,
+    setError,
+    completeOperation,
+    resetOperation,
+    setOperationKind,
+  } = usePackManagerStore();
 
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string>('');
@@ -69,33 +76,36 @@ export function ImportDmpackModal({
     fileInputRef.current?.click();
   }, []);
 
-  const handleFileChange = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  const handleFileChange = useCallback(
+    async (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
 
-    const path = (file as any).path;
-    setFileName(file.name);
-    setSelectedFile(path);
-    setInspectResult(null);
-    setCustomName('');
-    event.target.value = '';
+      const path = (file as TauriFile).path;
+      setFileName(file.name);
+      setSelectedFile(path);
+      setInspectResult(null);
+      setCustomName('');
+      event.target.value = '';
 
-    try {
-      const response = await inspectDmpackFile({ file_path: path });
-      if (response.success && response.inspect) {
-        const insp = response.inspect;
-        setInspectResult(insp);
-        setCustomName(insp.campaign_name);
-        if (!insp.compatible) {
-          setError?.(insp.compatibility_message ?? 'Versão do pacote incompatível.');
+      try {
+        const response = await inspectDmpackFile({ file_path: path });
+        if (response.success && response.inspect) {
+          const insp = response.inspect;
+          setInspectResult(insp);
+          setCustomName(insp.campaign_name);
+          if (!insp.compatible) {
+            setError?.(insp.compatibility_message ?? 'Versão do pacote incompatível.');
+          }
+        } else {
+          setError?.(response.message);
         }
-      } else {
-        setError?.(response.message);
+      } catch (err) {
+        setError?.(err instanceof Error ? err.message : 'Erro ao inspecionar pacote.');
       }
-    } catch (err) {
-      setError?.(err instanceof Error ? err.message : 'Erro ao inspecionar pacote.');
-    }
-  }, [setError]);
+    },
+    [setError]
+  );
 
   const handleImport = useCallback(async () => {
     if (!selectedFile) return;
@@ -121,7 +131,17 @@ export function ImportDmpackModal({
       const message = err instanceof Error ? err.message : 'Erro desconhecido ao importar.';
       setError(message);
     }
-  }, [selectedFile, customName, resetOperation, startOperation, setOperationKind, setError, completeOperation, onImported, onClose]);
+  }, [
+    selectedFile,
+    customName,
+    resetOperation,
+    startOperation,
+    setOperationKind,
+    setError,
+    completeOperation,
+    onImported,
+    onClose,
+  ]);
 
   const canImport = !!selectedFile && !!inspectResult?.compatible && !operation.running;
 
@@ -132,16 +152,16 @@ export function ImportDmpackModal({
       {!selectedFile ? (
         // Passo 1: Selecionar ficheiro
         <div className="flex flex-col gap-4 py-4">
-          <div className="dm-bg-slate dm-border-subtle border rounded-lg p-6 text-center">
-            <div className="dm-bg-elevated dm-border-subtle mb-4 flex h-16 w-16 items-center justify-center rounded-full border mx-auto">
+          <div className="dm-bg-slate dm-border-subtle rounded-lg border p-6 text-center">
+            <div className="dm-bg-elevated dm-border-subtle mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border">
               <span className="dm-accent-gold text-xl">📦</span>
             </div>
             <h3 className="dm-font-display dm-text-lg dm-text-primary mb-2">
               Selecionar ficheiro .dmpack
             </h3>
             <p className="dm-text-sm dm-text-muted mb-6">
-              Escolha um ficheiro de empacotamento de campanha exportado pelo
-              DungeonMaster para importá-lo nesta instalação.
+              Escolha um ficheiro de empacotamento de campanha exportado pelo DungeonMaster para
+              importá-lo nesta instalação.
             </p>
             <Button variant="primary-gold" onClick={handleSelectFile} leftIcon="📂">
               Escolher ficheiro .dmpack
@@ -158,8 +178,8 @@ export function ImportDmpackModal({
       ) : inspectResult ? (
         // Passo 2: Revisar metadados e importar
         <div className="flex flex-col gap-4 py-4">
-          <div className="dm-bg-slate dm-border-subtle border rounded-lg p-4">
-            <div className="flex items-center gap-3 mb-2">
+          <div className="dm-bg-slate dm-border-subtle rounded-lg border p-4">
+            <div className="mb-2 flex items-center gap-3">
               <span className="dm-text-xs dm-font-mono">{fileName}</span>
               {inspectResult.compatible ? (
                 <span className="dm-text-xs dm-text-emerald">✓ Válido</span>
@@ -181,30 +201,31 @@ export function ImportDmpackModal({
               <div className="dm-text-muted">Entidades:</div>
               <div className="dm-text-primary">
                 {inspectResult.entity_counts.character_sheets} fichas •
-                {inspectResult.entity_counts.npcs} NPCs •
-                {inspectResult.entity_counts.locations} lugares •
-                {inspectResult.entity_counts.maps} mapas •
-                {inspectResult.entity_counts.quests} missões •
-                {inspectResult.entity_counts.battles} batalhas
+                {inspectResult.entity_counts.npcs} NPCs •{inspectResult.entity_counts.locations}{' '}
+                lugares •{inspectResult.entity_counts.maps} mapas •
+                {inspectResult.entity_counts.quests} missões •{inspectResult.entity_counts.battles}{' '}
+                batalhas
               </div>
             </div>
 
             {!inspectResult.compatible && inspectResult.compatibility_message && (
-              <div className="dm-bg-danger dm-text-danger-xs dm-border-subtle border rounded p-2 mt-2 text-xs">
+              <div className="dm-bg-danger dm-text-danger-xs dm-border-subtle mt-2 rounded border p-2 text-xs">
                 {inspectResult.compatibility_message}
               </div>
             )}
           </div>
 
-          <div className="dm-bg-slate dm-border-subtle border rounded-lg p-4">
+          <div className="dm-bg-slate dm-border-subtle rounded-lg border p-4">
             <div className="mb-3">
-              <label className="dm-block dm-text-xs dm-text-muted mb-1">Nome personalizado (opcional)</label>
+              <label className="dm-block dm-text-xs dm-text-muted mb-1">
+                Nome personalizado (opcional)
+              </label>
               <input
                 type="text"
                 value={customName}
                 onChange={(e) => setCustomName(e.target.value)}
                 placeholder={inspectResult.campaign_name}
-                className="dm-bg-obsidian dm-border-subtle border rounded px-3 py-2 w-full dm-text-primary focus:dm-border-gold"
+                className="dm-bg-obsidian dm-border-subtle dm-text-primary focus:dm-border-gold w-full rounded border px-3 py-2"
               />
             </div>
           </div>
@@ -225,10 +246,12 @@ export function ImportDmpackModal({
         </div>
       ) : (
         // Passo 3: Progresso
-        <div className="flex flex-col gap-4 py-4 items-center">
-          <div className="dm-bg-slate dm-border-subtle border rounded-lg p-6 text-center w-full">
-            <div className="dm-text-xs dm-font-mono dm-text-muted mb-1">{stage || 'Preparando…'}</div>
-            <div className="w-full bg-dm-border rounded-full h-2 mb-4">
+        <div className="flex flex-col items-center gap-4 py-4">
+          <div className="dm-bg-slate dm-border-subtle w-full rounded-lg border p-6 text-center">
+            <div className="dm-text-xs dm-font-mono dm-text-muted mb-1">
+              {stage || 'Preparando…'}
+            </div>
+            <div className="mb-4 h-2 w-full rounded-full bg-dm-border">
               <div
                 className="bg-dm-gold h-2 rounded-full transition-all duration-300"
                 style={{ width: `${Math.max(progressRef.current, operation.progress)}%` }}
@@ -241,7 +264,7 @@ export function ImportDmpackModal({
           </div>
 
           {operation.error && (
-            <div className="dm-bg-danger dm-text-danger-xs dm-border-subtle border rounded p-3">
+            <div className="dm-bg-danger dm-text-danger-xs dm-border-subtle rounded border p-3">
               {operation.error}
             </div>
           )}

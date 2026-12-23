@@ -1,10 +1,10 @@
 {
   "$schema": "https://schemas.tauri.dev/schema.json",
   "productName": "DungeonMaster",
-  "version": "0.1.0",
-  "identifier": "com.dungeonmaster.app",
+  "version": "1.0.0",
+  "identifier": "com.dungeonmaster.vtt",
   "build": {
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "npm run build:desktop",
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:5173",
     "frontendDist": "../dist"
@@ -17,11 +17,11 @@
         "installMode": "currentUser",
         "languages": ["en_US", "pt_BR"],
         "displayLanguageSelector": true,
-        "installerIcon": "icon.ico",
-        "uninstallerIcon": "icon.ico"
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico"
       }
     },
-    "icon": []
+    "icon": ["icons/icon.png"]
   },
   "app": {
     "windows": [
@@ -30,8 +30,25 @@
         "width": 1200,
         "height": 800,
         "resizable": true,
-        "fullscreen": false
+        "fullscreen": false,
+        "icon": "icons/icon.png"
+      },
+      {
+        "label": "spectator-viewport",
+        "title": "DungeonMaster — Visão do Espectador",
+        "width": 1280,
+        "height": 720,
+        "resizable": true,
+        "fullscreen": false,
+        "icon": "icons/icon.png",
+        "decorations": false
       }
+    ]
+  },
+  "security": {
+    "csp": null,
+    "capabilities": [
+      "capabilities/default.json"
     ]
   }
 }

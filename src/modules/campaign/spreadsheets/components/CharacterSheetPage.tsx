@@ -28,6 +28,8 @@ import { TokenForgeModal } from './TokenForgeModal';
 import { XpTracker } from './XpTracker';
 import { MasterNotesEditor } from './MasterNotesEditor';
 import { Add2eCharacterSheet } from '@modules/campaign/sheets/systems/add2e';
+import { HuntersHuntedSheet } from '@modules/campaign/sheets/systems/hunters_hunted';
+import { AvatarLegendsSheet } from '@modules/campaign/sheets/systems/avatar_legends';
 
 export function CharacterSheetPage() {
   const { activeCampaignId } = useCampaignStore();
@@ -279,6 +281,10 @@ export function CharacterSheetPage() {
                         <div className="col-span-2">
                           {system_type === 'ADD_2E' ? (
                             <Add2eCharacterSheet sheet={activeSheet!} />
+                          ) : system_type === 'HUNTERS_HUNTED' ? (
+                            <HuntersHuntedSheet sheet={activeSheet!} />
+                          ) : system_type === 'AVATAR_LEGENDS' ? (
+                            <AvatarLegendsSheet sheet={activeSheet!} />
                           ) : (
                             <>
                               <label className="dm-block dm-text-xs dm-text-muted mb-1">

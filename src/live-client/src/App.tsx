@@ -11,6 +11,7 @@ import type {
   ActiveScreenAnnouncement,
   DownstreamMessage,
   LiveSocketState,
+  PlayerSheetSyncPayload,
   ProjectionScene,
   SanitizedBattleState,
   TurnMovementBudgetDto,
@@ -40,6 +41,8 @@ export default function App() {
   >([]);
   const [turnMovementBudget, setTurnMovementBudget] = useState<TurnMovementBudgetDto | null>(null);
   const [isMyTurn, setIsMyTurn] = useState(false);
+  const [playerSheetData, setPlayerSheetData] = useState<Record<string, unknown> | null>(null);
+  const [playerSheetSystemType, setPlayerSheetSystemType] = useState<string | null>(null);
 
   const { session, setSession, setBattleState, setScene, reset } = useLiveSocketStore((s) => ({
     session: s.session,
@@ -143,6 +146,12 @@ export default function App() {
         case 'ROLE_AND_SHEET_UPDATED': {
           const { role, assigned_sheet_id } = msg.payload;
           setIsMyTurn(role === 'PLAYER_OWNER' && !!assigned_sheet_id);
+          break;
+        }
+        case 'PLAYER_SHEET_SYNC': {
+          const { system_type, system_data_json } = msg.payload as PlayerSheetSyncPayload;
+          setPlayerSheetSystemType(system_type);
+          setPlayerSheetData(system_data_json);
           break;
         }
         case 'MOVE_REJECTED': {
@@ -300,7 +309,12 @@ export default function App() {
 
       {/* Drawer da ficha do personagem (apenas para PLAYER_OWNER) */}
       {state.role === 'PLAYER_OWNER' && (
-        <PlayerCharacterSheetDrawer isOpen={state.role === 'PLAYER_OWNER'} onClose={() => {}} />
+        <PlayerCharacterSheetDrawer
+          isOpen={state.role === 'PLAYER_OWNER'}
+          onClose={() => {}}
+          sheetData={playerSheetData}
+          systemType={playerSheetSystemType}
+        />
       )}
     </div>
   );

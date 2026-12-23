@@ -236,3 +236,99 @@ export const NPC_TABS: Record<NpcTab, { label: string; icon: string }> = {
   dialogo: { label: 'Diálogo Q&A', icon: 'game-icons:bubble-comment' },
   combate: { label: 'Combate', icon: 'game-icons:crossed-swords' },
 };
+
+/* --------------------------------------------------------------------------  
+   Stat Blocks Compactos de NPC / Monstro (Passo 43/50)
+   Modelos polimórficos por sistema de RPG para instanciação rápida em combate.
+   -------------------------------------------------------------------------- */
+
+export type NpcImportanceCategory = 'MENOR' | 'IMPORTANTE' | 'MESTRE';
+
+export const NPC_IMPORTANCE_CATEGORIES: Record<
+  NpcImportanceCategory,
+  { label: string; fatigueBoxes: number }
+> = {
+  MENOR: { label: 'Menor', fatigueBoxes: 3 },
+  IMPORTANTE: { label: 'Importante', fatigueBoxes: 5 },
+  MESTRE: { label: 'Mestre', fatigueBoxes: 10 },
+};
+
+export interface Add2eStatBlockDto {
+  ac: number;
+  hit_dice: string; // ex: "3+2"
+  hp_max: number;
+  hp_current: number;
+  thac0: number;
+  no_of_attacks: number;
+  damage_per_attack: string; // ex: "1d6+1"
+  special_attacks?: string;
+  special_defenses?: string;
+  magic_resistance?: number; // %
+  size?: string; // P/M/G/E/I
+  morale?: number; // 2-20
+  movement?: string;
+  xp_value?: number;
+}
+
+export interface HuntersHuntedStatBlockDto {
+  physical_dots: number; // 1-5
+  social_dots: number; // 1-5
+  mental_dots: number; // 1-5
+  vitality_boxes: number; // 7 níveis
+  willpower_permanent: number;
+  willpower_temporary: number;
+  true_faith: number;
+  numina_levels?: string;
+  combat_attacks?: string;
+  combat_defenses?: string;
+  frenzy_limit?: number;
+  rotschreck_limit?: number;
+}
+
+export interface AvatarLegendsStatBlockDto {
+  importance: NpcImportanceCategory;
+  principle: string; // Princípio Único
+  balance: number; // -3 a +3
+  fatigue_boxes: number; // 3/5/10
+  available_conditions: string[];
+  combat_techniques: string[];
+}
+
+export type NpcStatBlockTemplateDto =
+  | { kind: 'ADD_2E'; data: Add2eStatBlockDto }
+  | { kind: 'HUNTERS_HUNTED'; data: HuntersHuntedStatBlockDto }
+  | { kind: 'AVATAR_LEGENDS'; data: AvatarLegendsStatBlockDto };
+
+export interface GetNpcStatBlockTemplateCommandDto {
+  npc_id: string;
+}
+
+export interface GetNpcStatBlockTemplateResponseDto {
+  npc_id: string;
+  system_type: string;
+  template: NpcStatBlockTemplateDto;
+}
+
+export interface SpawnNpcIntoActiveBattleCommandDto {
+  campaign_id: string;
+  npc_id: string;
+  quantity: number;
+}
+
+export interface SpawnNpcIntoActiveBattleResponseDto {
+  success: boolean;
+  spawned_count: number;
+  combatant_ids: string[];
+  message: string;
+}
+
+/* --------------------------------------------------------------------------  
+   Resultado do parser de stat block em texto bruto.
+   -------------------------------------------------------------------------- */
+
+export interface ParsedStatBlock {
+  system_type: 'ADD_2E' | 'HUNTERS_HUNTED' | 'AVATAR_LEGENDS';
+  fields: Record<string, string | number | boolean>;
+  confidence: number; // 0-100
+  unrecognized: string[];
+}

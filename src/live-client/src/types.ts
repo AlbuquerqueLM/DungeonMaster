@@ -359,6 +359,7 @@ export interface PlayerSheetSyncMessage extends BaseDownstreamMessage {
 export interface PlayerSheetSyncPayload {
   sheet_id: string;
   character_name: string;
+  system_type: string;
   system_data_json: Record<string, unknown>;
 }
 

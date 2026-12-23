@@ -14,13 +14,17 @@ import type {
   CreateNpcCommand,
   UpdateNpcCommand,
   ListNpcsFilters,
+  GetNpcStatBlockTemplateResponseDto,
+  SpawnNpcIntoActiveBattleResponseDto,
 } from './types';
 import {
   createNpc as createNpcIpc,
   deleteNpc as deleteNpcIpc,
   getNpc,
   getNpcDetails,
+  getNpcStatBlockTemplate,
   listNpcs,
+  spawnNpcIntoActiveBattle,
   updateNpc as updateNpcIpc,
 } from './ipc';
 
@@ -31,6 +35,12 @@ export interface NpcStore {
   details: NpcDetails | null;
   isLoading: boolean;
   error: string | null;
+
+  // Stat block
+  statBlock: GetNpcStatBlockTemplateResponseDto | null;
+  isStatBlockLoading: boolean;
+  spawnResult: SpawnNpcIntoActiveBattleResponseDto | null;
+  isSpawning: boolean;
 
   // Filtros
   filters: ListNpcsFilters;
@@ -53,6 +63,10 @@ export interface NpcStore {
   updateNpc: (input: UpdateNpcCommand) => Promise<Npc>;
   deleteNpc: (id: string) => Promise<void>;
 
+  // Stat block actions
+  fetchStatBlock: (npcId: string) => Promise<void>;
+  spawnNpcInBattle: (campaignId: string, npcId: string, quantity?: number) => Promise<void>;
+
   clear: () => void;
 }
 
@@ -63,6 +77,10 @@ export const useNpcStore = create<NpcStore>()(
     details: null,
     isLoading: false,
     error: null,
+    statBlock: null,
+    isStatBlockLoading: false,
+    spawnResult: null,
+    isSpawning: false,
     filters: {},
     activeTab: 'identidade',
 
@@ -193,12 +211,53 @@ export const useNpcStore = create<NpcStore>()(
       }
     },
 
+    fetchStatBlock: async (npcId: string) => {
+      set({ isStatBlockLoading: true, error: null });
+      try {
+        const response = await getNpcStatBlockTemplate({ npc_id: npcId });
+        set({ statBlock: response, isStatBlockLoading: false });
+      } catch (err) {
+        set({
+          error: err instanceof Error ? err.message : 'Erro ao carregar stat block',
+          isStatBlockLoading: false,
+        });
+      }
+    },
+
+    spawnNpcInBattle: async (campaignId: string, npcId: string, quantity: number = 1) => {
+      set({ isSpawning: true, error: null });
+      try {
+        const response = await spawnNpcIntoActiveBattle({
+          campaign_id: campaignId,
+          npc_id: npcId,
+          quantity,
+        });
+        set({ spawnResult: response, isSpawning: false });
+        if (response.success && response.spawned_count > 0) {
+          const { activeNpc } = get();
+          if (activeNpc?.campaign_id) {
+            get().fetchNpcs(activeNpc.campaign_id);
+          }
+        }
+      } catch (err) {
+        set({
+          error: err instanceof Error ? err.message : 'Erro ao spawnar NPC na batalha',
+          isSpawning: false,
+        });
+        throw err;
+      }
+    },
+
     clear: () =>
       set({
         npcs: [],
         activeNpc: null,
         details: null,
         isLoading: false,
+        statBlock: null,
+        isStatBlockLoading: false,
+        spawnResult: null,
+        isSpawning: false,
         error: null,
         filters: {},
         activeTab: 'identidade',

@@ -7,7 +7,7 @@
 
 import { useState, useCallback, useEffect } from 'react';
 import { RpgIcon } from '@shared/components/icons';
-import { Badge, EmptyState, Button } from '@shared/components/ui';
+import { Badge, RpgEmptyState, Button, Tooltip } from '@shared/components/ui';
 import { useLayoutStore } from './layoutStore';
 import { findTabById, TOTAL_TABS } from '@core/navigation';
 import { withModuleErrorBoundary } from './ModuleErrorBoundary';
@@ -25,10 +25,11 @@ import { GridsPage } from '@modules/worldbuilding/pages/grids';
 
 function DashboardView() {
   return (
-    <EmptyState
+    <RpgEmptyState
       icon="🏰"
       title="Command Center da Campanha"
-      description="Aqui você terá uma visão geral da campanha ativa, incluindo resumo de sessões, próximos eventos e atalhos rápidos."
+      description="Visão geral da campanha ativa: resumo de sessões, próximos eventos, batalha atual e atalhos rápidos para os principais módulos."
+      accent="gold"
       action={
         <Button variant="primary-gold" size="sm">
           Criar Nova Campanha
@@ -45,40 +46,49 @@ function NarrationsView() {
 
 function SpreadsheetsView() {
   return (
-    <EmptyState
+    <RpgEmptyState
       icon="📊"
       title="Planilhas"
-      description="Engine estilo Excel para gerenciar dados de campanha, inventários e tabelas de combate."
+      description="Engine estilo Excel/LibreOffice Calc para gerenciar dados de campanha, inventários, tesouro da party e tabelas de encontros aleatórios."
+      accent="arcane"
     />
   );
 }
 
 function QuestsView() {
   return (
-    <EmptyState
+    <RpgEmptyState
       icon="🏁"
       title="Missões"
-      description="Kanban de missões com objetivos, consequências positivas e negativas, e recompensas."
+      description="Quadro Kanban multi-colunas para gerenciar missões da party: objetivos, consequências positivas e negativas, facções/patrocinadores e recompensas."
+      accent="emerald"
     />
   );
 }
 
 function WorldMapView() {
   return (
-    <EmptyState
+    <RpgEmptyState
       icon="🌍"
-      title="Mapa Mundi"
-      description="Mapa de alta resolução do mundo de campanha com camadas de névoa da guerra."
+      title="Um mundo inexplorado além das brumas"
+      description="O Mapa Mundi ainda não foi configurado. Importe uma imagem de alta resolução para começar a mapear o mundo da campanha."
+      accent="gold"
+      action={
+        <Button variant="primary-gold" size="sm">
+          + Importar Imagem do Mapa Mundi
+        </Button>
+      }
     />
   );
 }
 
 function RegionalMapsView() {
   return (
-    <EmptyState
+    <RpgEmptyState
       icon="🗺️"
       title="Mapas Regionais"
-      description="Mapas regionais detalhados com lugares, rotas e facções."
+      description="Mapas regionais detalhados com lugares, rotas de viagem, facções e territórios vinculados à Wiki de Lugares."
+      accent="arcane"
     />
   );
 }
@@ -97,13 +107,14 @@ function GridsView() {
 
 function CurrentBattleView() {
   return (
-    <EmptyState
+    <RpgEmptyState
       icon="⚔️"
-      title="Batalha Atual"
-      description="Combate em tempo real com iniciativa, turnos, efeitos ativos e log de combate."
+      title="A espada permanece embainhada"
+      description="Nenhum combate está ativo no momento. Selecione uma batalha na Lista de Encontros para iniciar o tabuleiro tático."
+      accent="crimson"
       action={
         <Button variant="danger-crimson" size="sm">
-          Iniciar Combate
+          Selecionar Batalha na Lista de Encontros
         </Button>
       }
     />
@@ -112,73 +123,80 @@ function CurrentBattleView() {
 
 function BattleListView() {
   return (
-    <EmptyState
+    <RpgEmptyState
       icon="📜"
       title="Listas de Batalhas"
-      description="Listas de batalhas salvas, cenários e histórico de combates."
+      description="Listas de encontros de combate salvos, cenários de batalha e histórico de combates da campanha."
+      accent="crimson"
     />
   );
 }
 
 function TokensView() {
   return (
-    <EmptyState
+    <RpgEmptyState
       icon="🪙"
-      title="Tokens"
-      description="Biblioteca de tokens de batalha: jogadores, NPCs, monstros, cenários, armas e efeitos."
+      title="Tokens de Batalha"
+      description="Biblioteca de tokens para o tabuleiro tático: jogadores, NPCs, monstros, cenários, armas e efeitos visuais."
+      accent="gold"
     />
   );
 }
 
 function SceneryView() {
   return (
-    <EmptyState
+    <RpgEmptyState
       icon="🌲"
-      title="Cenários"
-      description="Elementos de cenário para mapas táticos: árvores, rochas, edifícios e obstáculos."
+      title="Cenários Táticos"
+      description="Elementos de cenário para mapas de combate: árvores, rochas, edifícios, obstáculos e decorações ambientais."
+      accent="emerald"
     />
   );
 }
 
 function WeaponsView() {
   return (
-    <EmptyState
+    <RpgEmptyState
       icon="⚔️"
-      title="Armas"
-      description="Catálogo de armas com dano, alcance, tipo e propriedades especiais."
+      title="Catálogo de Armas"
+      description="Armas com dano, alcance, tipo, cadência e propriedades especiais para uso em combate tático."
+      accent="crimson"
     />
   );
 }
 
 function EffectsView() {
   return (
-    <EmptyState
+    <RpgEmptyState
       icon="✨"
-      title="Efeitos"
-      description="Efeitos de status e condições ativas em combate: veneno, cegueira, paralisia, etc."
+      title="Efeitos de Status"
+      description="Efeitos ativos em combate: veneno, cegueira, paralisia, condições temporárias e buffs/debuffs por sistema de regras."
+      accent="arcane"
     />
   );
 }
 
 function SpectatorView() {
   return (
-    <EmptyState
+    <RpgEmptyState
       icon="📺"
       title="Visão do Espectador"
-      description="Visão compartilhada para espectadores da sessão ao vivo (VTT/Live)."
+      description="Tela limpa e cinematográfica para projeção em TV/segundo monitor, sem expor anotações ou segredos do narrador."
+      accent="gold"
     />
   );
 }
 
 function OpenLiveView() {
   return (
-    <EmptyState
+    <RpgEmptyState
       icon="📡"
-      title="Abrir Live"
-      description="Inicie uma transmissão ao vivo para seus jogadores acompanharem a sessão remota."
+      title="A mesa ainda não está transmitindo"
+      description="Inicie uma sessão ao vivo para que jogadores remotos acompanhem a batalha através do navegador."
+      accent="emerald"
       action={
         <Button variant="primary-gold" size="sm">
-          Iniciar Transmissão
+          Abrir Live Agora
         </Button>
       }
     />
@@ -187,40 +205,44 @@ function OpenLiveView() {
 
 function SendImagesView() {
   return (
-    <EmptyState
+    <RpgEmptyState
       icon="🖼️"
       title="Enviar Imagens"
-      description="Envie imagens para a sessão ao vivo: mapas, retratos, tokens e cenários."
+      description="Projeção cinematográfica de ilustrações, handouts, retratos de vilões e cartas para a Visão do Espectador e jogadores ao vivo."
+      accent="arcane"
     />
   );
 }
 
 function SendMessageView() {
   return (
-    <EmptyState
+    <RpgEmptyState
       icon="💬"
       title="Enviar Mensagem"
-      description="Envie mensagens para os jogadores conectados na sessão ao vivo."
+      description="Chat privado (sussurros 1-para-1) e anúncios em broadcast projetados como letreiros estilizados na Visão do Espectador."
+      accent="emerald"
     />
   );
 }
 
 function ConfigurePlayersView() {
   return (
-    <EmptyState
+    <RpgEmptyState
       icon="👥"
       title="Configurar Jogadores"
-      description="Gerencie jogadores conectados, papéis e permissões na sessão ao vivo."
+      description="Gerencie jogadores conectados, papéis autoritativos (espectador/dono de personagem), fichas vinculadas e limites de movimento por turno."
+      accent="gold"
     />
   );
 }
 
 function GeneralSettingsView() {
   return (
-    <EmptyState
+    <RpgEmptyState
       icon="⚙️"
       title="Configurações"
-      description="Preferências gerais, backups, atalhos de teclado e configurações do aplicativo."
+      description="Preferências gerais, aparência, gráficos, backups, atalhos de teclado e diagnóstico do aplicativo."
+      accent="slate"
     />
   );
 }
@@ -264,10 +286,11 @@ function TabContent({ tabId }: { tabId: NavTabId }) {
 
   if (!ViewComponent) {
     return (
-      <EmptyState
+      <RpgEmptyState
         icon="❓"
         title="Módulo não implementado"
         description={`A aba "${tabId}" ainda não possui view implementada.`}
+        accent="slate"
       />
     );
   }
@@ -375,10 +398,12 @@ export function WorkspaceTabs({
 
   const quickActions = (
     <div className="flex items-center gap-2">
-      <Button variant="outline" size="sm" onClick={openCommandPalette}>
-        <RpgIcon name="lucide:search" size="xs" />
-        <span className="hidden sm:inline">Comando</span>
-      </Button>
+      <Tooltip content="Command Palette" keyboardShortcut="Ctrl+K" placement="bottom">
+        <Button variant="outline" size="sm" onClick={openCommandPalette}>
+          <RpgIcon name="lucide:search" size="xs" />
+          <span className="hidden sm:inline">Comando</span>
+        </Button>
+      </Tooltip>
     </div>
   );
 
@@ -390,10 +415,11 @@ export function WorkspaceTabs({
           {quickActions}
         </div>
         <div className="flex flex-1 flex-col items-center justify-center pt-20">
-          <EmptyState
+          <RpgEmptyState
             icon="📭"
             title="Nenhuma aba aberta"
             description="Clique em qualquer item na barra lateral para abrir uma aba no workspace."
+            accent="slate"
           />
         </div>
       </div>
@@ -503,10 +529,11 @@ export function WorkspaceTabs({
       <div className="relative flex-1 overflow-hidden">
         {activeTabId && <TabContent tabId={activeTabId as NavTabId} />}
         {!activeTabId && openTabIds.length > 0 && (
-          <EmptyState
+          <RpgEmptyState
             icon="📑"
             title="Selecione uma aba"
             description="Clique em uma das abas acima para visualizar seu conteúdo."
+            accent="slate"
           />
         )}
       </div>

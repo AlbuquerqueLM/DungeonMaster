@@ -1,0 +1,129 @@
+<!-- ============================================================================
+   DungeonMaster — Ícone Oficial (Passo 49/50)
+   Emblema dark fantasy: dado d20 dourado + torre/escudo arcano em fundo obsidiana.
+   SVG mestre vetorial para geração de ícones multi-resolução.
+   ============================================================================ -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- Gradiente obsidiana escura para fundo -->
+    <radialGradient id="obsidianBg" cx="50%" cy="50%" r="50%" fx="50%" fy="50%">
+      <stop offset="0%" stop-color="#1a1d29" />
+      <stop offset="70%" stop-color="#0f1118" />
+      <stop offset="100%" stop-color="#090a0f" />
+    </radialGradient>
+
+    <!-- Gradiente dourado para o d20 -->
+    <linearGradient id="d20Gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f5c542" />
+      <stop offset="50%" stop-color="#d4af37" />
+      <stop offset="100%" stop-color="#b8860b" />
+    </linearGradient>
+
+    <!-- Gradiente arcano para a torre -->
+    <linearGradient id="arcaneTower" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8b5cf6" />
+      <stop offset="50%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#4f46e5" />
+    </linearGradient>
+
+    <!-- Sombra suave -->
+    <filter id="dropShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="15" />
+      <feOffset dx="0" dy="10" result="offsetblur" />
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.4" />
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <!-- Brilho dourado externo -->
+    <filter id="goldGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="8" />
+      <feFlood flood-color="#d4af37" flood-opacity="0.6" />
+      <feComposite in2="SourceAlpha" operator="in" />
+      <feMerge>
+        <feMergeNode />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Fundo obsidiana -->
+  <rect width="1024" height="1024" fill="url(#obsidianBg)" />
+
+  <!-- Borda circular externa sutil -->
+  <circle cx="512" cy="512" r="480" fill="none" stroke="#d4af37" stroke-width="4" opacity="0.3" />
+
+  <!-- Anel interno dourado -->
+  <circle cx="512" cy="512" r="440" fill="none" stroke="#d4af37" stroke-width="2" opacity="0.5" />
+
+  <!-- Sombra do emblema central -->
+  <g filter="url(#dropShadow)">
+    <!-- Círculo base do emblema (escudo arcano) -->
+    <circle cx="512" cy="512" r="320" fill="#161b26" stroke="#8b5cf6" stroke-width="6" opacity="0.95" />
+    
+    <!-- Brilho interno do escudo -->
+    <circle cx="512" cy="512" r="300" fill="none" stroke="url(#arcaneTower)" stroke-width="2" opacity="0.4" />
+  </g>
+
+  <!-- ========================================================================
+     DADO D20 DOURADO (à esquerda do centro)
+     ======================================================================== -->
+  <g transform="translate(340, 340)" filter="url(#goldGlow)">
+    <!-- Face do dado d20 (ícone simplificado de poliedro) -->
+    <path d="M 130 40 L 220 90 L 220 190 L 130 240 L 40 190 L 40 90 Z" 
+          fill="url(#d20Gold)" stroke="#b8860b" stroke-width="8" />
+    
+    <!-- Linhas internas do poliedro -->
+    <path d="M 130 40 L 130 240 M 220 90 L 40 190 M 220 190 L 40 90" 
+          fill="none" stroke="#8a6d1a" stroke-width="4" opacity="0.6" />
+    
+    <!-- Número 20 no centro do dado -->
+    <text x="130" y="145" font-family="'Cinzel', serif" font-size="48" font-weight="bold" 
+          fill="#090a0f" text-anchor="middle" dominant-baseline="middle">20</text>
+  </g>
+
+  <!-- ========================================================================
+     TORRE ARCANA / ESCUDO (à direita do centro)
+     ======================================================================== -->
+  <g transform="translate(620, 340)" filter="url(#dropShadow)">
+    <!-- Base da torre -->
+    <rect x="60" y="120" width="80" height="140" rx="8" fill="url(#arcaneTower)" />
+    
+    <!-- Telhado da torre -->
+    <path d="M 60 120 L 100 70 L 140 120 Z" fill="url(#arcaneTower)" stroke="#c4b5fd" stroke-width="2" />
+    
+    <!-- Janela arcana brilhante -->
+    <rect x="80" y="160" width="40" height="30" rx="4" fill="#f5c542" opacity="0.9" />
+    
+    <!-- Símbolo arcano (círculo com ponto central) -->
+    <circle cx="100" cy="280" r="20" fill="none" stroke="#f5c542" stroke-width="4" opacity="0.8" />
+    <circle cx="100" cy="280" r="6" fill="#f5c542" />
+  </g>
+
+  <!-- ========================================================================
+     LINHA CONECTORA (liga d20 e torre)
+     ======================================================================== -->
+  <path d="M 470 300 Q 512 400 554 300" fill="none" stroke="#d4af37" stroke-width="3" opacity="0.5" />
+
+  <!-- ========================================================================
+     PARTÍCULAS ARCANAS (pontos brilhantes ao redor)
+     ======================================================================== -->
+  <g fill="#f5c542" opacity="0.7">
+    <circle cx="180" cy="180" r="6" />
+    <circle cx="840" cy="180" r="4" />
+    <circle cx="160" cy="840" r="5" />
+    <circle cx="860" cy="840" r="3" />
+    <circle cx="512" cy="120" r="4" />
+    <circle cx="512" cy="904" r="5" />
+    <circle cx="120" cy="512" r="3" />
+    <circle cx="904" cy="512" r="4" />
+  </g>
+
+  <!-- Texto da marca (opcional, para uso em tamanhos grandes) -->
+  <text x="512" y="960" font-family="'Cinzel', serif" font-size="32" font-weight="bold" 
+        fill="#d4af37" text-anchor="middle" opacity="0.8">DM</text>
+</svg>
