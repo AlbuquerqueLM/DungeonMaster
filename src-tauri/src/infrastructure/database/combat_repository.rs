@@ -1,7 +1,7 @@
 ﻿// ============================================================================
-// DungeonMaster Ã¢â‚¬â€ Repositorio SQLite de Combate (Passo 26/50)
+// DungeonMaster ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Repositorio SQLite de Combate (Passo 26/50)
 // Implementacao SQLx do BattleRepository para estado de batalha ativa
-// e movimentacao de tokens no tabuleiro tÃƒÂ¡tico.
+// e movimentacao de tokens no tabuleiro tÃƒÆ’Ã‚Â¡tico.
 // ============================================================================
 
 use crate::domain::combat::repository::BattleRepository;
@@ -49,14 +49,14 @@ impl SqliteCombatRepository {
     }
 }
 
-/// Pilha de histórico (Memento) para Undo/Redo, limitada a 25 entradas por batalha.
+/// Pilha de histÃ³rico (Memento) para Undo/Redo, limitada a 25 entradas por batalha.
 #[derive(Debug, Clone)]
 pub struct BattleHistoryStack {
-    /// Pilha de ações não desfeitas (topo = mais recente).
+    /// Pilha de aÃ§Ãµes nÃ£o desfeitas (topo = mais recente).
     undo_stack: VecDeque<HistoryEntry>,
-    /// Pilha de ações desfeitas (topo = mais recente desfeita).
+    /// Pilha de aÃ§Ãµes desfeitas (topo = mais recente desfeita).
     redo_stack: VecDeque<HistoryEntry>,
-    /// Limite máximo de entradas na pilha de desfazer.
+    /// Limite mÃ¡ximo de entradas na pilha de desfazer.
     max_size: usize,
 }
 
@@ -70,7 +70,7 @@ impl BattleHistoryStack {
     }
 
     pub fn push(&mut self, entry: HistoryEntry) {
-        // Quando uma nova ação é empilhada, a pilha de refazer é limpa.
+        // Quando uma nova aÃ§Ã£o Ã© empilhada, a pilha de refazer Ã© limpa.
         self.redo_stack.clear();
         if self.undo_stack.len() >= self.max_size {
             self.undo_stack.pop_front();
@@ -119,8 +119,8 @@ impl BattleHistoryStack {
     }
 }
 
-// Armazenamento em memória das pilhas de histórico por battle_id.
-// Em produção isto poderia ser movido para um serviço dedicado com TTL.
+// Armazenamento em memÃ³ria das pilhas de histÃ³rico por battle_id.
+// Em produÃ§Ã£o isto poderia ser movido para um serviÃ§o dedicado com TTL.
 use std::collections::HashMap;
 use std::sync::Mutex;
 use once_cell::sync::Lazy;
@@ -175,7 +175,7 @@ impl BattleRepository for SqliteCombatRepository {
         let combatants: Vec<Combatant> =
             serde_json::from_str(&battle.combatants_json).unwrap_or_default();
 
-        // Tenta obter o grid tÃƒÂ¡tico associado.
+        // Tenta obter o grid tÃƒÆ’Ã‚Â¡tico associado.
         let grid_map = if let Some(map_id) = &battle.grid_map_id {
             let map_row = sqlx::query(
                 "SELECT id, campaign_id, name, map_type, image_path, width_px, height_px,\n                 scale_config_json, grid_config_json, fog_of_war_json, markers_json,\n                 tile_metadata_json, linked_location_id, linked_location_name,\n                 created_at, updated_at\n                 FROM maps WHERE id = ?1",
@@ -210,12 +210,12 @@ impl BattleRepository for SqliteCombatRepository {
         &self,
         input: MoveCombatantTokenCommand,
     ) -> Result<Combatant, AppError> {
-        // Verifica se a batalha existe e estÃƒÂ¡ ativa.
+        // Verifica se a batalha existe e estÃƒÆ’Ã‚Â¡ ativa.
         let _battle = self
             .find_active_by_id(&input.battle_id)
             .await?
             .ok_or_else(|| {
-                AppError::NotFound(format!("batalha nÃƒÂ£o encontrada: {}", input.battle_id))
+                AppError::NotFound(format!("batalha nÃƒÆ’Ã‚Â£o encontrada: {}", input.battle_id))
             })?;
 
         // Verifica se o combatente existe nesta batalha.
@@ -224,14 +224,14 @@ impl BattleRepository for SqliteCombatRepository {
             .await?
             .ok_or_else(|| {
                 AppError::NotFound(format!(
-                    "combatente nÃƒÂ£o encontrado: {}",
+                    "combatente nÃƒÆ’Ã‚Â£o encontrado: {}",
                     input.combatant_id
                 ))
             })?;
 
         let now = Utc::now().to_rfc3339();
 
-        // Atualiza a posiÃƒÂ§ÃƒÂ£o do combatente usando prepared statement (Passo 44/50).
+        // Atualiza a posiÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o do combatente usando prepared statement (Passo 44/50).
         let start = std::time::Instant::now();
         let mut stmt = sqlx::query(
             "UPDATE combatants\n               SET grid_x = ?3, grid_y = ?4, updated_at = ?5\n               WHERE id = ?1 AND battle_id = ?2",
@@ -255,7 +255,7 @@ impl BattleRepository for SqliteCombatRepository {
             .await?
             .ok_or_else(|| {
                 AppError::NotFound(format!(
-                    "combatente nÃƒÂ£o encontrado apÃƒÂ³s atualizaÃƒÂ§ÃƒÂ£o: {}",
+                    "combatente nÃƒÆ’Ã‚Â£o encontrado apÃƒÆ’Ã‚Â³s atualizaÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o: {}",
                     input.combatant_id
                 ))
             })
@@ -269,7 +269,7 @@ impl BattleRepository for SqliteCombatRepository {
             .find_active_by_id(&input.battle_id)
             .await?
             .ok_or_else(|| {
-                AppError::NotFound(format!("batalha nÃƒÂ£o encontrada: {}", input.battle_id))
+                AppError::NotFound(format!("batalha nÃƒÆ’Ã‚Â£o encontrada: {}", input.battle_id))
             })?;
 
         // Carrega os estados de porta atuais.
@@ -288,7 +288,7 @@ impl BattleRepository for SqliteCombatRepository {
             ds.state = toggled.as_str().to_string();
             toggled
         } else {
-            // Porta nÃƒÂ£o existe ainda, cria como aberta por padrÃƒÂ£o.
+            // Porta nÃƒÆ’Ã‚Â£o existe ainda, cria como aberta por padrÃƒÆ’Ã‚Â£o.
             let new_state = BattleDoorState::Open;
             door_states.push(BattleDoorStateDto {
                 wall_id: input.door_wall_id.clone(),
@@ -322,7 +322,7 @@ impl BattleRepository for SqliteCombatRepository {
             .find_active_by_id(&input.battle_id)
             .await?
             .ok_or_else(|| {
-                AppError::NotFound(format!("batalha nÃƒÂ£o encontrada: {}", input.battle_id))
+                AppError::NotFound(format!("batalha nÃƒÆ’Ã‚Â£o encontrada: {}", input.battle_id))
             })?;
 
         let id = Uuid::now_v7().to_string();
@@ -371,9 +371,6 @@ impl BattleRepository for SqliteCombatRepository {
             .map_err(|e| AppError::Infrastructure(format!("falha ao inserir combatente: {e}")))?;
         let duration_ms = start.elapsed().as_secs_f64() * 1000.0;
         self.pool.record_query_timing("add_combatant", duration_ms);
-        .bind(&now)
-        .execute(&self.pool.inner)
-        .await?;
 
         Ok(Combatant {
             id,
@@ -418,7 +415,7 @@ impl BattleRepository for SqliteCombatRepository {
             .find_active_by_id(&input.battle_id)
             .await?
             .ok_or_else(|| {
-                AppError::NotFound(format!("batalha nÃƒÂ£o encontrada: {}", input.battle_id))
+                AppError::NotFound(format!("batalha nÃƒÆ’Ã‚Â£o encontrada: {}", input.battle_id))
             })?;
 
         let mode: InitiativeMode =
@@ -451,7 +448,7 @@ impl BattleRepository for SqliteCombatRepository {
                 continue;
             }
 
-            // Pula NPCs se modo for NPCS_ONLY e combatente nÃƒÂ£o ÃƒÂ© NPC (faction != ENEMY/NEUTRAL).
+            // Pula NPCs se modo for NPCS_ONLY e combatente nÃƒÆ’Ã‚Â£o ÃƒÆ’Ã‚Â© NPC (faction != ENEMY/NEUTRAL).
             if mode == InitiativeMode::NpcsOnly
                 && combatant.faction != "ENEMY"
                 && combatant.faction != "NEUTRAL"
@@ -487,7 +484,7 @@ impl BattleRepository for SqliteCombatRepository {
                     (roll, combatant.initiative_bonus)
                 }
                 "AVATAR_LEGENDS" => {
-                    // Iniciativa por fases de troca de golpes - nÃƒÂ£o rola dado, usa valor base
+                    // Iniciativa por fases de troca de golpes - nÃƒÆ’Ã‚Â£o rola dado, usa valor base
                     (0, combatant.initiative_bonus)
                 }
                 _ => {
@@ -525,7 +522,7 @@ impl BattleRepository for SqliteCombatRepository {
                 });
             }
             _ => {
-                // Ordem decrescente por padrÃƒÂ£o.
+                // Ordem decrescente por padrÃƒÆ’Ã‚Â£o.
                 combatants.sort_by(|a, b| b.initiative.cmp(&a.initiative));
             }
         }
@@ -549,7 +546,7 @@ impl BattleRepository for SqliteCombatRepository {
         Ok(results)
     }
 
-    /// AvanÃƒÂ§a para o prÃƒÂ³ximo turno elegÃƒÂ­vel.
+    /// AvanÃƒÆ’Ã‚Â§a para o prÃƒÆ’Ã‚Â³ximo turno elegÃƒÆ’Ã‚Â­vel.
     async fn advance_combat_turn(
         &self,
         input: AdvanceCombatTurnCommand,
@@ -558,7 +555,7 @@ impl BattleRepository for SqliteCombatRepository {
             .find_active_by_id(&input.battle_id)
             .await?
             .ok_or_else(|| {
-                AppError::NotFound(format!("batalha nÃƒÂ£o encontrada: {}", input.battle_id))
+                AppError::NotFound(format!("batalha nÃƒÆ’Ã‚Â£o encontrada: {}", input.battle_id))
             })?;
 
         let mut combatants: Vec<Combatant> =
@@ -576,14 +573,14 @@ impl BattleRepository for SqliteCombatRepository {
         let system_type = battle
             .initiative_mode
             .as_str()
-            .to_string(); // usado apenas para referÃƒÂªncia, ordenaÃƒÂ§ÃƒÂ£o jÃƒÂ¡ estÃƒÂ¡ no JSON
+            .to_string(); // usado apenas para referÃƒÆ’Ã‚Âªncia, ordenaÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o jÃƒÆ’Ã‚Â¡ estÃƒÆ’Ã‚Â¡ no JSON
 
         let current_index = battle.current_turn_index as usize;
         let mut next_index = current_index + 1;
         let mut new_round = battle.current_round;
         let mut turned_advanced = true;
 
-        // AvanÃƒÂ§a pulando combatentes DEFEATED (a menos que todos estejam DEFEATED).
+        // AvanÃƒÆ’Ã‚Â§a pulando combatentes DEFEATED (a menos que todos estejam DEFEATED).
         let all_defeated = combatants.iter().all(|c| {
             c.turn_action_state == TurnActionState::Defeated.as_str() || !c.is_alive
         });
@@ -598,7 +595,7 @@ impl BattleRepository for SqliteCombatRepository {
             });
         }
 
-        // Procura o prÃƒÂ³ximo combatente nÃƒÂ£o-DEFEATED.
+        // Procura o prÃƒÆ’Ã‚Â³ximo combatente nÃƒÆ’Ã‚Â£o-DEFEATED.
         while next_index < combatants.len() {
             let c = &combatants[next_index];
             if c.turn_action_state != TurnActionState::Defeated.as_str() && c.is_alive {
@@ -607,11 +604,11 @@ impl BattleRepository for SqliteCombatRepository {
             next_index += 1;
         }
 
-        // Se chegou ao fim da fila, incrementa rodada e volta ao inÃƒÂ­cio.
+        // Se chegou ao fim da fila, incrementa rodada e volta ao inÃƒÆ’Ã‚Â­cio.
         if next_index >= combatants.len() {
             new_round += 1;
             next_index = 0;
-            // Procura o primeiro combatente nÃƒÂ£o-DEFEATED na nova rodada.
+            // Procura o primeiro combatente nÃƒÆ’Ã‚Â£o-DEFEATED na nova rodada.
             while next_index < combatants.len() {
                 let c = &combatants[next_index];
                 if c.turn_action_state != TurnActionState::Defeated.as_str() && c.is_alive {
@@ -639,7 +636,7 @@ impl BattleRepository for SqliteCombatRepository {
         .execute(&self.pool.inner)
         .await?;
 
-        // Processa ticks de condiÃƒÂ§ÃƒÂµes apÃƒÂ³s avanÃƒÂ§ar o turno.
+        // Processa ticks de condiÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Âµes apÃƒÆ’Ã‚Â³s avanÃƒÆ’Ã‚Â§ar o turno.
         let turn_result = self.process_condition_ticks(&input.battle_id).await?;
 
         Ok(AdvanceCombatTurnResponse {
@@ -659,7 +656,7 @@ impl BattleRepository for SqliteCombatRepository {
             .find_active_by_id(&input.battle_id)
             .await?
             .ok_or_else(|| {
-                AppError::NotFound(format!("batalha nÃƒÂ£o encontrada: {}", input.battle_id))
+                AppError::NotFound(format!("batalha nÃƒÆ’Ã‚Â£o encontrada: {}", input.battle_id))
             })?;
 
         let mut combatants: Vec<Combatant> =
@@ -680,7 +677,7 @@ impl BattleRepository for SqliteCombatRepository {
             current_index - 1
         };
 
-        // Procura o anterior combatente nÃƒÂ£o-DEFEATED.
+        // Procura o anterior combatente nÃƒÆ’Ã‚Â£o-DEFEATED.
         let mut attempts = 0;
         while attempts < combatants.len() {
             let c = &combatants[prev_index];
@@ -727,7 +724,7 @@ impl BattleRepository for SqliteCombatRepository {
             .find_active_by_id(&input.battle_id)
             .await?
             .ok_or_else(|| {
-                AppError::NotFound(format!("batalha nÃƒÂ£o encontrada: {}", input.battle_id))
+                AppError::NotFound(format!("batalha nÃƒÆ’Ã‚Â£o encontrada: {}", input.battle_id))
             })?;
 
         let mut combatants: Vec<Combatant> =
@@ -738,7 +735,7 @@ impl BattleRepository for SqliteCombatRepository {
             .position(|c| c.id == input.combatant_id)
             .ok_or_else(|| {
                 AppError::NotFound(format!(
-                    "combatente nÃƒÂ£o encontrado: {}",
+                    "combatente nÃƒÆ’Ã‚Â£o encontrado: {}",
                     input.combatant_id
                 ))
             })?;
@@ -749,7 +746,7 @@ impl BattleRepository for SqliteCombatRepository {
             TurnActionState::Normal.as_str().to_string();
         combatants[combatant_idx].updated_at = Utc::now().to_rfc3339();
 
-        // Reordena por iniciativa (ordem decrescente por padrÃƒÂ£o).
+        // Reordena por iniciativa (ordem decrescente por padrÃƒÆ’Ã‚Â£o).
         combatants.sort_by(|a, b| b.initiative.cmp(&a.initiative));
 
         let combatants_json = serde_json::to_string(&combatants).map_err(|e| {
@@ -778,7 +775,7 @@ impl BattleRepository for SqliteCombatRepository {
             .find_active_by_id(&input.battle_id)
             .await?
             .ok_or_else(|| {
-                AppError::NotFound(format!("batalha nÃƒÂ£o encontrada: {}", input.battle_id))
+                AppError::NotFound(format!("batalha nÃƒÆ’Ã‚Â£o encontrada: {}", input.battle_id))
             })?;
 
         let mut combatants: Vec<Combatant> =
@@ -791,7 +788,7 @@ impl BattleRepository for SqliteCombatRepository {
                 reordered.push(c.clone());
             }
         }
-        // Adiciona combatentes nÃƒÂ£o listados no final.
+        // Adiciona combatentes nÃƒÆ’Ã‚Â£o listados no final.
         for c in &combatants {
             if !reordered.iter().any(|r| r.id == c.id) {
                 reordered.push(c.clone());
@@ -815,7 +812,7 @@ impl BattleRepository for SqliteCombatRepository {
         Ok(reordered.iter().map(|c| c.id.clone()).collect())
     }
 
-    /// Define o estado de aÃƒÂ§ÃƒÂ£o de turno de um combatente.
+    /// Define o estado de aÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o de turno de um combatente.
     async fn set_combatant_turn_action_state(
         &self,
         input: SetCombatantTurnActionStateCommand,
@@ -824,7 +821,7 @@ impl BattleRepository for SqliteCombatRepository {
             .find_active_by_id(&input.battle_id)
             .await?
             .ok_or_else(|| {
-                AppError::NotFound(format!("batalha nÃƒÂ£o encontrada: {}", input.battle_id))
+                AppError::NotFound(format!("batalha nÃƒÆ’Ã‚Â£o encontrada: {}", input.battle_id))
             })?;
 
         let mut combatants: Vec<Combatant> =
@@ -835,7 +832,7 @@ impl BattleRepository for SqliteCombatRepository {
             .position(|c| c.id == input.combatant_id)
             .ok_or_else(|| {
                 AppError::NotFound(format!(
-                    "combatente nÃƒÂ£o encontrado: {}",
+                    "combatente nÃƒÆ’Ã‚Â£o encontrado: {}",
                     input.combatant_id
                 ))
             })?;
@@ -862,7 +859,7 @@ impl BattleRepository for SqliteCombatRepository {
         Ok(new_state)
     }
 
-    /// ObtÃƒÂ©m a fila de iniciativa ordenada com estados de turno.
+    /// ObtÃƒÆ’Ã‚Â©m a fila de iniciativa ordenada com estados de turno.
     async fn get_initiative_queue(
         &self,
         battle_id: &str,
@@ -871,13 +868,13 @@ impl BattleRepository for SqliteCombatRepository {
             .find_active_by_id(battle_id)
             .await?
             .ok_or_else(|| {
-                AppError::NotFound(format!("batalha nÃƒÂ£o encontrada: {}", battle_id))
+                AppError::NotFound(format!("batalha nÃƒÆ’Ã‚Â£o encontrada: {}", battle_id))
             })?;
 
         let mut combatants: Vec<Combatant> =
             serde_json::from_str(&battle.combatants_json).unwrap_or_default();
 
-        // Ordena por iniciativa (decrescente por padrÃƒÂ£o).
+        // Ordena por iniciativa (decrescente por padrÃƒÆ’Ã‚Â£o).
         combatants.sort_by(|a, b| b.initiative.cmp(&a.initiative));
 
         let active_index = battle.current_turn_index as usize;
@@ -897,7 +894,7 @@ impl BattleRepository for SqliteCombatRepository {
             .collect())
     }
 
-    /// Aplica delta de saÃƒÂºde/vitalidade a um ou mais combatentes.
+    /// Aplica delta de saÃƒÆ’Ã‚Âºde/vitalidade a um ou mais combatentes.
     async fn apply_combatant_health_delta(
         &self,
         input: ApplyCombatantHealthDeltaCommand,
@@ -906,10 +903,10 @@ impl BattleRepository for SqliteCombatRepository {
             .find_active_by_id(&input.battle_id)
             .await?
             .ok_or_else(|| {
-                AppError::NotFound(format!("batalha nÃƒÂ£o encontrada: {}", input.battle_id))
+                AppError::NotFound(format!("batalha nÃƒÆ’Ã‚Â£o encontrada: {}", input.battle_id))
             })?;
 
-        // ObtÃƒÂ©m o tipo de sistema da campanha.
+        // ObtÃƒÆ’Ã‚Â©m o tipo de sistema da campanha.
         let campaign_row = sqlx::query(
             "SELECT system_type FROM campaigns WHERE id = ?1",
         )
@@ -941,7 +938,7 @@ impl BattleRepository for SqliteCombatRepository {
                 .position(|c| c.id == *combatant_id)
                 .ok_or_else(|| {
                     AppError::NotFound(format!(
-                        "combatente nÃƒÂ£o encontrado na batalha: {}",
+                        "combatente nÃƒÆ’Ã‚Â£o encontrado na batalha: {}",
                         combatant_id
                     ))
                 })?;
@@ -951,7 +948,7 @@ impl BattleRepository for SqliteCombatRepository {
             let old_max_hp = c.max_hp;
             let old_temp = c.hp_temp;
 
-            // Aplica mutaÃƒÂ§ÃƒÂ£o com base no sistema de regras.
+            // Aplica mutaÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o com base no sistema de regras.
             match system_type.as_str() {
                 "ADD_2E" => {
                     Self::apply_add2e_health_delta(
@@ -978,7 +975,7 @@ impl BattleRepository for SqliteCombatRepository {
                     )?;
                 }
                 _ => {
-                    // Default: modificaÃƒÂ§ÃƒÂ£o simples de PV.
+                    // Default: modificaÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o simples de PV.
                     let delta = if mutation_type == HealthMutationType::Heal {
                         input.payload.amount
                     } else {
@@ -1137,7 +1134,7 @@ impl SqliteCombatRepository {
         }
     }
 
-    /// Aplica delta de saÃƒÂºde para ADD_2E (NumericPool: hp_temp + hp_current).
+    /// Aplica delta de saÃƒÆ’Ã‚Âºde para ADD_2E (NumericPool: hp_temp + hp_current).
     fn apply_add2e_health_delta(
         c: &mut Combatant,
         mutation_type: &HealthMutationType,
@@ -1169,44 +1166,44 @@ impl SqliteCombatRepository {
                 }
             }
             HealthMutationType::Heal => {
-                // Cura: restaura hp_current atÃƒÂ© hp_max.
+                // Cura: restaura hp_current atÃƒÆ’Ã‚Â© hp_max.
                 c.hp = (c.hp + effective_amount).min(c.max_hp);
                 c.is_alive = true;
                 c.turn_action_state = TurnActionState::Normal.as_str().to_string();
             }
             HealthMutationType::TempHp => {
-                // PV temporÃƒÂ¡rios: adiciona ao pool temporÃƒÂ¡rio.
+                // PV temporÃƒÆ’Ã‚Â¡rios: adiciona ao pool temporÃƒÆ’Ã‚Â¡rio.
                 c.hp_temp = (c.hp_temp + effective_amount).min(c.max_hp);
             }
         }
         Ok(())
     }
 
-    /// Aplica delta de saÃƒÂºde para HUNTERS_HUNTED (WoundTrack: 7 nÃƒÂ­veis).
+    /// Aplica delta de saÃƒÆ’Ã‚Âºde para HUNTERS_HUNTED (WoundTrack: 7 nÃƒÆ’Ã‚Â­veis).
     fn apply_hunters_hunted_health_delta(
         c: &mut Combatant,
         mutation_type: &HealthMutationType,
         damage_type: Option<DamageType>,
         amount: i32,
     ) -> Result<(), AppError> {
-        // Wound track: 7 nÃƒÂ­veis (bruised=0, hurt=-1, wounded=-1, gravely_wounded=-2,
+        // Wound track: 7 nÃƒÆ’Ã‚Â­veis (bruised=0, hurt=-1, wounded=-1, gravely_wounded=-2,
         // maimed=-2, crippled=-5, incapacitated=null).
-        // Usa hp como proxy: hp 7 = nÃƒÂ­vel 0, hp 0 = nÃƒÂ­vel 6 (incapacitado).
+        // Usa hp como proxy: hp 7 = nÃƒÆ’Ã‚Â­vel 0, hp 0 = nÃƒÆ’Ã‚Â­vel 6 (incapacitado).
         let mut wound_level = (7 - c.hp).clamp(0, 6);
 
         match mutation_type {
             HealthMutationType::Damage | HealthMutationType::CriticalHit => {
                 let multiplier = if c.turn_action_state == TurnActionState::Normal.as_str() && c.hp > 0 {
-                    // NÃƒÂ£o ÃƒÂ© crÃƒÂ­tico apenas por ser normal... verificar is_critical separadamente.
-                    // O parÃƒÂ¢metro is_critical nÃƒÂ£o estÃƒÂ¡ disponÃƒÂ­vel aqui, usar damage_type.
+                    // NÃƒÆ’Ã‚Â£o ÃƒÆ’Ã‚Â© crÃƒÆ’Ã‚Â­tico apenas por ser normal... verificar is_critical separadamente.
+                    // O parÃƒÆ’Ã‚Â¢metro is_critical nÃƒÆ’Ã‚Â£o estÃƒÆ’Ã‚Â¡ disponÃƒÆ’Ã‚Â­vel aqui, usar damage_type.
                     1
                 } else {
                     1
                 };
-                let _ = multiplier; // dano crÃƒÂ­tico jÃƒÂ¡ ÃƒÂ© refletido no amount passado pelo caller.
+                let _ = multiplier; // dano crÃƒÆ’Ã‚Â­tico jÃƒÆ’Ã‚Â¡ ÃƒÆ’Ã‚Â© refletido no amount passado pelo caller.
 
                 let damage_levels = amount;
-                // Dano agravado conta como 2 nÃƒÂ­veis por ponto.
+                // Dano agravado conta como 2 nÃƒÆ’Ã‚Â­veis por ponto.
                 let effective_levels = match damage_type {
                     Some(DamageType::Aggravated) => damage_levels * 2,
                     _ => damage_levels,
@@ -1231,13 +1228,13 @@ impl SqliteCombatRepository {
         Ok(())
     }
 
-    /// Aplica delta de saÃƒÂºde para AVATAR_LEGENDS (Fatigue & Conditions).
+    /// Aplica delta de saÃƒÆ’Ã‚Âºde para AVATAR_LEGENDS (Fatigue & Conditions).
     fn apply_avatar_legends_health_delta(
         c: &mut Combatant,
         mutation_type: &HealthMutationType,
         amount: i32,
     ) -> Result<(), AppError> {
-        // Fadiga: 0-5 caixas. Se exceder 5, marca condiÃƒÂ§ÃƒÂ£o emocional.
+        // Fadiga: 0-5 caixas. Se exceder 5, marca condiÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o emocional.
         let conditions: Vec<String> = serde_json::from_str(&c.conditions_json).unwrap_or_default();
         let current_fatigue = conditions
             .iter()
@@ -1257,7 +1254,7 @@ impl SqliteCombatRepository {
         let mut conditions_changed: Vec<String> = Vec::new();
 
         if new_fatigue >= 5 {
-            // Marca uma condiÃƒÂ§ÃƒÂ£o emocional nÃƒÂ£o presente ainda.
+            // Marca uma condiÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o emocional nÃƒÆ’Ã‚Â£o presente ainda.
             let emotional_conditions = ["afraid", "angry", "guilty", "insecure", "spooked"];
             for cond in &emotional_conditions {
                 if !conditions.iter().any(|c| c == *cond) {
@@ -1288,7 +1285,7 @@ impl SqliteCombatRepository {
         Ok(())
     }
 
-    /// Aplica uma ou mais condiÃƒÂ§ÃƒÂµes a combatentes da batalha.
+    /// Aplica uma ou mais condiÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Âµes a combatentes da batalha.
     async fn apply_condition_to_combatants(
         &self,
         input: ApplyConditionToCombatantsCommand,
@@ -1297,7 +1294,7 @@ impl SqliteCombatRepository {
             .find_active_by_id(&input.battle_id)
             .await?
             .ok_or_else(|| {
-                AppError::NotFound(format!("batalha nÃƒÂ£o encontrada: {}", input.battle_id))
+                AppError::NotFound(format!("batalha nÃƒÆ’Ã‚Â£o encontrada: {}", input.battle_id))
             })?;
 
         let mut combatants: Vec<Combatant> =
@@ -1312,7 +1309,7 @@ impl SqliteCombatRepository {
                 .position(|c| c.id == target.combatant_id)
                 .ok_or_else(|| {
                     AppError::NotFound(format!(
-                        "combatente nÃƒÂ£o encontrado na batalha: {}",
+                        "combatente nÃƒÆ’Ã‚Â£o encontrado na batalha: {}",
                         target.combatant_id
                     ))
                 })?;
@@ -1363,7 +1360,7 @@ impl SqliteCombatRepository {
         Ok(ApplyConditionToCombatantsResponse { results })
     }
 
-    /// Atualiza a duraÃƒÂ§ÃƒÂ£o de uma condiÃƒÂ§ÃƒÂ£o em um combatente.
+    /// Atualiza a duraÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o de uma condiÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o em um combatente.
     async fn update_combatant_condition(
         &self,
         input: UpdateCombatantConditionCommand,
@@ -1372,7 +1369,7 @@ impl SqliteCombatRepository {
             .find_active_by_id(&input.battle_id)
             .await?
             .ok_or_else(|| {
-                AppError::NotFound(format!("batalha nÃƒÂ£o encontrada: {}", input.battle_id))
+                AppError::NotFound(format!("batalha nÃƒÆ’Ã‚Â£o encontrada: {}", input.battle_id))
             })?;
 
         let mut combatants: Vec<Combatant> =
@@ -1383,7 +1380,7 @@ impl SqliteCombatRepository {
             .position(|c| c.id == input.combatant_id)
             .ok_or_else(|| {
                 AppError::NotFound(format!(
-                    "combatente nÃƒÂ£o encontrado na batalha: {}",
+                    "combatente nÃƒÆ’Ã‚Â£o encontrado na batalha: {}",
                     input.combatant_id
                 ))
             })?;
@@ -1394,7 +1391,7 @@ impl SqliteCombatRepository {
             .position(|c| c.id == input.condition_id)
             .ok_or_else(|| {
                 AppError::NotFound(format!(
-                    "condiÃƒÂ§ÃƒÂ£o nÃƒÂ£o encontrada no combatente: {}",
+                    "condiÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o nÃƒÆ’Ã‚Â£o encontrada no combatente: {}",
                     input.condition_id
                 ))
             })?;
@@ -1421,7 +1418,7 @@ impl SqliteCombatRepository {
         })
     }
 
-    /// Remove uma condiÃƒÂ§ÃƒÂ£o de um combatente.
+    /// Remove uma condiÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o de um combatente.
     async fn remove_combatant_condition(
         &self,
         input: RemoveCombatantConditionCommand,
@@ -1430,7 +1427,7 @@ impl SqliteCombatRepository {
             .find_active_by_id(&input.battle_id)
             .await?
             .ok_or_else(|| {
-                AppError::NotFound(format!("batalha nÃƒÂ£o encontrada: {}", input.battle_id))
+                AppError::NotFound(format!("batalha nÃƒÆ’Ã‚Â£o encontrada: {}", input.battle_id))
             })?;
 
         let mut combatants: Vec<Combatant> =
@@ -1441,7 +1438,7 @@ impl SqliteCombatRepository {
             .position(|c| c.id == input.combatant_id)
             .ok_or_else(|| {
                 AppError::NotFound(format!(
-                    "combatente nÃƒÂ£o encontrado na batalha: {}",
+                    "combatente nÃƒÆ’Ã‚Â£o encontrado na batalha: {}",
                     input.combatant_id
                 ))
             })?;
@@ -1452,7 +1449,7 @@ impl SqliteCombatRepository {
             .position(|c| c.id == input.condition_id)
             .ok_or_else(|| {
                 AppError::NotFound(format!(
-                    "condiÃƒÂ§ÃƒÂ£o nÃƒÂ£o encontrada no combatente: {}",
+                    "condiÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o nÃƒÆ’Ã‚Â£o encontrada no combatente: {}",
                     input.condition_id
                 ))
             })?;
@@ -1479,7 +1476,7 @@ impl SqliteCombatRepository {
         })
     }
 
-    /// Processa ticks de condiÃƒÂ§ÃƒÂµes no inÃƒÂ­cio/fim de turno.
+    /// Processa ticks de condiÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Âµes no inÃƒÆ’Ã‚Â­cio/fim de turno.
     /// Chamado durante advance_combat_turn/previous_combat_turn.
     async fn process_condition_ticks(
         &self,
@@ -1489,7 +1486,7 @@ impl SqliteCombatRepository {
             .find_active_by_id(battle_id)
             .await?
             .ok_or_else(|| {
-                AppError::NotFound(format!("batalha nÃƒÂ£o encontrada: {}", battle_id))
+                AppError::NotFound(format!("batalha nÃƒÆ’Ã‚Â£o encontrada: {}", battle_id))
             })?;
 
         let mut combatants: Vec<Combatant> =
@@ -1507,7 +1504,7 @@ impl SqliteCombatRepository {
                 match condition.duration_type {
                     ConditionDurationType::Infinite => {}
                     ConditionDurationType::Rounds => {
-                        // Decrementa a cada transiÃƒÂ§ÃƒÂ£o de turno (rodada completa)
+                        // Decrementa a cada transiÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o de turno (rodada completa)
                         if let Some(ref mut remaining) = condition.remaining_duration {
                             if *remaining > 0 {
                                 *remaining -= 1;
@@ -1551,7 +1548,7 @@ impl SqliteCombatRepository {
                 }
             }
 
-            // Remove condiÃƒÂ§ÃƒÂµes expiradas
+            // Remove condiÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Âµes expiradas
             combatants[combatants.iter().position(|c| c.id == combatant.id).unwrap()]
                 .conditions
                 .retain(|c| !conditions_to_remove.contains(&c.id));
@@ -1580,7 +1577,7 @@ impl SqliteCombatRepository {
     }
     }
 
-    /// Captura um snapshot do estado atual da batalha para a pilha de histórico.
+    /// Captura um snapshot do estado atual da batalha para a pilha de histÃ³rico.
     async fn capture_battle_snapshot(
         &self,
         battle_id: &str,
@@ -1590,7 +1587,7 @@ impl SqliteCombatRepository {
             .find_active_by_id(battle_id)
             .await?
             .ok_or_else(|| {
-                AppError::NotFound(format!("batalha não encontrada: {}", battle_id))
+                AppError::NotFound(format!("batalha nao encontrada: {}", battle_id))
             })?;
 
         let snapshot = BattleHistorySnapshot {
@@ -1617,7 +1614,7 @@ impl SqliteCombatRepository {
         Ok(())
     }
 
-    /// Desfaz a última ação registrada na pilha de histórico.
+    /// Desfaz a Ãºltima aÃ§Ã£o registrada na pilha de histÃ³rico.
     async fn undo_last_battle_action(
         &self,
         input: UndoLastBattleActionCommand,
@@ -1663,7 +1660,7 @@ impl SqliteCombatRepository {
         })
     }
 
-    /// Refaz a última ação desfeita.
+    /// Refaz a Ãºltima aÃ§Ã£o desfeita.
     async fn redo_battle_action(
         &self,
         input: RedoBattleActionCommand,
@@ -1709,7 +1706,7 @@ impl SqliteCombatRepository {
         })
     }
 
-    /// Obtém o log cronológico de combate de uma batalha.
+    /// ObtÃ©m o log cronolÃ³gico de combate de uma batalha.
     async fn get_combat_log(
         &self,
         battle_id: &str,
@@ -1718,7 +1715,7 @@ impl SqliteCombatRepository {
             .find_active_by_id(battle_id)
             .await?
             .ok_or_else(|| {
-                AppError::NotFound(format!("batalha não encontrada: {}", battle_id))
+                AppError::NotFound(format!("batalha nao encontrada: {}", battle_id))
             })?;
 
         let entries: Vec<CombatLogEntryDto> =
@@ -1737,7 +1734,7 @@ impl SqliteCombatRepository {
             .find_active_by_id(battle_id)
             .await?
             .ok_or_else(|| {
-                AppError::NotFound(format!("batalha não encontrada: {}", battle_id))
+                AppError::NotFound(format!("batalha nao encontrada: {}", battle_id))
             })?;
 
         let mut entries: Vec<CombatLogEntryDto> =
@@ -1757,7 +1754,7 @@ impl SqliteCombatRepository {
             summary_text: input.message.clone(),
             actor_name: "Mestre".to_string(),
             target_names: vec![],
-            details_json: serde_json::json!({ \"message\": input.message }).to_string(),
+            details_json: serde_json::json!({ "message": input.message }).to_string(),
             is_secret_gm_only: input.is_secret_gm_only,
         };
 
@@ -1769,7 +1766,7 @@ impl SqliteCombatRepository {
 
         let now2 = Utc::now().to_rfc3339();
         sqlx::query(
-            "UPDATE battles\n               SET combat_log_json = ?2, updated_at = ?3\n               WHERE id = ?1",
+            "UPDATE battles SET combat_log_json = ?2, updated_at = ?3 WHERE id = ?1",
         )
         .bind(battle_id)
         .bind(&combat_log_json)
@@ -1793,56 +1790,59 @@ impl SqliteCombatRepository {
             .find_active_by_id(battle_id)
             .await?
             .ok_or_else(|| {
-                AppError::NotFound(format!("batalha não encontrada: {}", battle_id))
+                AppError::NotFound(format!("batalha nao encontrada: {}", battle_id))
             })?;
 
         let entries: Vec<CombatLogEntryDto> =
             serde_json::from_str(&battle.combat_log_json).unwrap_or_default();
 
         let mut markdown = String::new();
-        markdown.push_str(&format!(\"# Log de Combate - {}\n\n\", battle.name));
-        markdown.push_str(&format!(
-            \"Campanha: {}  \\n\",
-            battle.campaign_id
-        ));
-        markdown.push_str(&format!(
-            \"Gerado em: {}  \\n\\n\",
-            Utc::now().to_rfc3339()
-        ));
+        markdown.push_str(&format!("# Log de Combate - {}", battle.name));
+        markdown.push_str("\n\n");
+        markdown.push_str(&format!("Campanha: {}  ", battle.campaign_id));
+        markdown.push_str("\n");
+        markdown.push_str(&format!("Gerado em: {}  ", Utc::now().to_rfc3339()));
+        markdown.push_str("\n\n");
 
         let mut current_round: Option<i32> = None;
         for entry in &entries {
             if current_round != Some(entry.round) {
                 current_round = Some(entry.round);
-                markdown.push_str(&format!(\"--- RODADA {} ---\\n\\n\", entry.round));
+                markdown.push_str(&format!("--- RODADA {} ---", entry.round));
+                markdown.push_str("\n\n");
             }
 
             let secret_marker = if entry.is_secret_gm_only {
-                \" (SECRETO - GM apenas)\"
+                " (SECRETO - GM apenas)"
             } else {
-                \"\"
+                ""
             };
             markdown.push_str(&format!(
-                \"- **{}** {}{}\\n\",
+                "- **{}** {}{}",
                 entry.timestamp, entry.event_type, secret_marker
             ));
+            markdown.push_str("\n");
             markdown.push_str(&format!(
-                \"  - **{}**: {}\\n\",
+                "  - **{}**: {}",
                 entry.actor_name, entry.summary_text
             ));
+            markdown.push_str("\n");
             if !entry.target_names.is_empty() {
                 markdown.push_str(&format!(
-                    \"  - Alvos: {}\\n\",
-                    entry.target_names.join(\", \")
+                    "  - Alvos: {}",
+                    entry.target_names.join(", ")
                 ));
+                markdown.push_str("\n");
             }
-            markdown.push_str(&format!(\"  - Rodada: {}\\n\\n\", entry.round));
+            markdown.push_str(&format!("  - Rodada: {}", entry.round));
+            markdown.push_str("\n\n");
         }
 
         markdown.push_str(&format!(
-            \"\\n---\\nTotal de entradas: {}\\n\",
+            "\n---\nTotal de entradas: {}",
             entries.len()
         ));
+        markdown.push_str("\n");
 
         Ok(ExportCombatLogMarkdownResponse {
             markdown,
@@ -1858,4 +1858,10 @@ impl SqliteCombatRepository {
         let stack = get_history_stack(battle_id);
 
         Ok(UndoRedoStatus {
-            can_undo: stack.ca
+            can_undo: stack.can_undo(),
+            can_redo: stack.can_redo(),
+            pending_undo_label: stack.pending_undo_label(),
+            pending_redo_label: stack.pending_redo_label(),
+            history_size: stack.history_size(),
+        })
+    }

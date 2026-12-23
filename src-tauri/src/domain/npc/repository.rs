@@ -4,7 +4,6 @@
 // com Q&A de diálogos e vínculo bidirecional com Lugares.
 // ============================================================================
 
-use crate::domain::npc::repository::NpcRepository;
 use crate::domain::npc::{
     CreateNpcInput, GetNpcStatBlockTemplateCommand, GetNpcStatBlockTemplateResponse,
     Npc, NpcDetails, NpcSummary, SpawnNpcIntoActiveBattleCommand,

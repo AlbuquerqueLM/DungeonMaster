@@ -30,8 +30,7 @@
         "width": 1200,
         "height": 800,
         "resizable": true,
-        "fullscreen": false,
-        "icon": "icons/icon.png"
+        "fullscreen": false
       },
       {
         "label": "spectator-viewport",
@@ -40,15 +39,8 @@
         "height": 720,
         "resizable": true,
         "fullscreen": false,
-        "icon": "icons/icon.png",
         "decorations": false
       }
-    ]
-  },
-  "security": {
-    "csp": null,
-    "capabilities": [
-      "capabilities/default.json"
     ]
   }
 }

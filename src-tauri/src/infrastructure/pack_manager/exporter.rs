@@ -9,6 +9,7 @@ use crate::domain::pack_manager::{
 };
 use crate::error::AppError;
 use crate::infrastructure::database::DatabasePool;
+use futures::future::BoxFuture;
 use crate::infrastructure::pack_manager::dmpack_format::{
     build_manifest, collect_media_paths, build_media_entries, serialize_campaign_data,
     serialize_manifest, CAMPAIGN_DATA_FILE, EXPORT_TABLES, MANIFEST_FILE, MEDIA_DIR,
@@ -267,7 +268,7 @@ async fn dump_table(
 }
 
 /// Obter metadados da campanha (assíncrono).
-async fn get_campaign_meta(
+pub async fn get_campaign_meta(
     pool: &DatabasePool,
     campaign_id: &str,
 ) -> Result<crate::domain::campaign::Campaign, AppError> {
@@ -283,11 +284,11 @@ async fn get_campaign_meta(
 }
 
 /// Obter contagens de entidades da campanha (assíncrono).
-async fn get_entity_counts(
+pub async fn get_entity_counts(
     pool: &DatabasePool,
     campaign_id: &str,
 ) -> Result<DmpackEntityCounts, AppError> {
-    let count = |pool: &DatabasePool, table: &str, campaign_id: &str| -> sqlx::future::BoxFuture<'_, Result<i64, AppError>> {
+    let count = |pool: &DatabasePool, table: &str, campaign_id: &str| -> BoxFuture<'_, Result<i64, AppError>> {
         Box::pin(async move {
             let row: (i64,) = sqlx::query_as(&format!("SELECT COUNT(*) FROM {table} WHERE campaign_id = ?1"))
                 .bind(campaign_id)

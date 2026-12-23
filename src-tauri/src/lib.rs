@@ -4,6 +4,10 @@
 // localizados em src-tauri/tests/.
 // ============================================================================
 
+pub mod error;
+pub mod domain;
+pub mod infrastructure;
+
 pub use crate::infrastructure::database::{
     DatabasePool,
     campaign_repository::SqliteCampaignRepository,

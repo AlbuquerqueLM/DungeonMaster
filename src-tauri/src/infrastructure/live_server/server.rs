@@ -31,7 +31,7 @@ use tower_http::services::ServeDir;
 // ============================================================================
 
 #[derive(RustEmbed)]
-#[folder = "../../../../dist-live/"]
+#[folder = "../dist-live/"]
 struct LiveClientAssets;
 
 /// Serve um arquivo estático do bundle embutido do live-client.
@@ -356,9 +356,9 @@ async fn handle_websocket(
                                 let current_x = 0i32;
                                 let current_y = 0i32;
                                 let distance =
-                                    ((target_grid_x - current_x).pow(2)
+                                    (((target_grid_x - current_x).pow(2)
                                         + (target_grid_y - current_y).pow(2))
-                                    as f32
+                                    as f32)
                                         .sqrt();
 
                                 let (allowed, remaining) =

@@ -376,7 +376,7 @@ impl SqliteNpcRepository {
         let rows = sqlx::query(
             "SELECT q.id, q.title, q.status FROM quests q\n             WHERE q.linked_entities_json LIKE ?1\n             ORDER BY q.title ASC",
         )
-        .bind(format!('%"{npc_id}"%'))
+        .bind(format!("%\"{npc_id}\"%"))
         .fetch_all(&self.pool.inner)
         .await?;
 

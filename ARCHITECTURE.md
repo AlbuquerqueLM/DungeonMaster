@@ -1522,19 +1522,28 @@ Executado no pré-build (`npm run sync:icon`) antes de cada compilação:
 4. **Compilação do Live Client:** Executa `npm run build:live` (garante que `rust-embed` empacote os assets web mais recentes).
 5. **Compilação do Frontend Desktop:** Executa `npm run build:desktop`.
 6. **Compilação Release Rust & NSIS:** Executa `npx tauri build --bundles nsis` com otimizações LTO.
-7. **Localização dinâmica do instalador:** Encontra automaticamente o `.exe` gerado em `src-tauri\target\release\bundle\nsis\*setup.exe`.
-8. **Instalação sobreposta (Zero-Data-Loss):** Executa o instalador silenciosamente (`/S`), preservando 100% intacta a pasta `%LOCALAPPDATA%\DungeonMaster\Data`.
-9. **Abertura automática:** Oferece abrir o DungeonMaster atualizado ao concluir.
+7. **Cópia com nome versionado:** Copia o instalador `.exe` gerado para `C:\Users\pcpes\Desktop\Inutilidades Desktop\Programação\DungeonMaster\exe releases\` com o nome `Dungeon Master Intall X.X.X.exe`.
+8. **Incremento automático de versão:** A versão começa em `0.0.1` e incrementa a cada recompilação (`0.0.1 → 0.0.2 → ... → 0.0.9 → 0.1.0 → 0.1.1`). A versão é persistida em `exe releases\.version`.
+9. **Instalação sobreposta (opcional):** Executa o instalador silenciosamente (`/S`), preservando 100% intacta a pasta `%LOCALAPPDATA%\DungeonMaster\Data`.
+10. **Abertura automática:** Oferece abrir o DungeonMaster atualizado ao concluir.
 
 #### Tratamento de Erros
 - `if %errorlevel% neq 0 exit /b %errorlevel%` após cada etapa crítica.
-- Feedback visual claro no terminal com numeração de etapas [1/7] a [7/7].
+- Feedback visual claro no terminal com numeração de etapas [1/9] a [9/9].
+
+#### Diretório de Releases
+```
+C:\Users\pcpes\Desktop\Inutilidades Desktop\Programação\DungeonMaster\exe releases\
+  ├── .version              # Arquivo de estado da versão (ex: 0.0.1)
+  └── Dungeon Master Intall X.X.X.exe  # Instalador versionado
+```
 
 ### Estrutura de Diretórios Atualizada (Release)
 
 ```
 DungeonMaster/
 ├── icon.ico                              # FONTE ÚNICA DA VERDADE (Passo 51/50)
+├── compilar_atualizacao.bat              # Script mestre de compilação e atualização
 ├── assets-src/
 │   └── app-icon.svg                      # SVG mestre do ícone oficial
 ├── dist/                                 # Build do frontend desktop (Vite)
@@ -1567,10 +1576,13 @@ DungeonMaster/
 │   └── target/release/
 │       ├── dungeonmaster.exe           # Executável standalone
 │       └── bundle/nsis/
-│           └── DungeonMaster_1.0.0_x64-setup.exe  # Instalador NSIS
+│           └── DungeonMaster_1.0.0_x64-setup.exe  # Instalador NSIS (fonte)
+├── exe releases/                       # Diretório de instaladores versionados
+│   ├── .version                        # Estado da versão (ex: 0.0.1)
+│   └── Dungeon Master Intall X.X.X.exe
 ├── ARCHITECTURE.md                     # Este documento
 ├── PROGRESS.md                         # Checklist das 51 etapas
-├── compilar_atualizacao.bat            # Script mestre de compilação e atualização
+├── package.json                        # Dependências e scripts Node.js
 └── README.md                           # Manual do produto e guia de operação
 ```
 

@@ -6,11 +6,7 @@
 
 pub mod broadcaster;
 pub mod protocol;
-pub mod sanitizer;
 pub mod server;
-
-#[cfg(test)]
-mod sanitizer_tests;
 
 /// Marcador de módulo de infraestrutura `live_server`.
 pub struct LiveServerModule;

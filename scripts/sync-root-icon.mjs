@@ -13,6 +13,7 @@ import * as path from 'path';
 
 const ROOT_DIR = path.resolve('.');
 const ROOT_ICON = path.join(ROOT_DIR, 'icon.ico');
+const ROOT_SVG = path.join(ROOT_DIR, 'assets-src/app-icon.svg');
 const TAURI_ICONS_DIR = path.resolve('src-tauri/icons');
 const PUBLIC_DIR = path.resolve('public');
 const LIVE_CLIENT_PUBLIC_DIR = path.resolve('src/live-client/public');
@@ -52,11 +53,11 @@ async function copyRootIconToTauri() {
   console.log(`✓ ./icon.ico copiado para src-tauri/icons/icon.ico`);
 }
 
-async function generatePngVariantsFromIco() {
+async function generatePngVariantsFromSvg() {
   ensureDir(TAURI_ICONS_DIR);
   for (const { size, name } of PNG_VARIANTS) {
     const target = path.join(TAURI_ICONS_DIR, name);
-    await sharp(ROOT_ICON)
+    await sharp(ROOT_SVG)
       .resize(size, size, { fit: 'inside', withoutEnlargement: true })
       .png()
       .toFile(target);
@@ -67,7 +68,7 @@ async function generatePngVariantsFromIco() {
 async function generateFavicons() {
   // public/ (desktop)
   ensureDir(PUBLIC_DIR);
-  await sharp(ROOT_ICON)
+  await sharp(ROOT_SVG)
     .resize(32, 32, { fit: 'inside', withoutEnlargement: true })
     .png()
     .toFile(path.join(PUBLIC_DIR, 'favicon.png'));
@@ -76,7 +77,7 @@ async function generateFavicons() {
 
   // src/live-client/public/ (live-client dos jogadores)
   ensureDir(LIVE_CLIENT_PUBLIC_DIR);
-  await sharp(ROOT_ICON)
+  await sharp(ROOT_SVG)
     .resize(32, 32, { fit: 'inside', withoutEnlargement: true })
     .png()
     .toFile(path.join(LIVE_CLIENT_PUBLIC_DIR, 'favicon.png'));
@@ -88,7 +89,7 @@ async function main() {
   console.log('🎨 DungeonMaster — Sincronização de Ícone Raiz (Passo 51/50)\n');
   await validateRootIcon();
   await copyRootIconToTauri();
-  await generatePngVariantsFromIco();
+  await generatePngVariantsFromSvg();
   await generateFavicons();
   console.log('\n✅ Sincronização de ícones concluída com sucesso!');
   console.log('   Fonte Única da Verdade: ./icon.ico → todos os alvos atualizados.');

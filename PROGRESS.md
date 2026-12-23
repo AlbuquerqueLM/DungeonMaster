@@ -2376,10 +2376,17 @@ Configurar o pipeline de build e identidade visual para que o arquivo `./icon.ic
 - [x] Compilação do Live Client (`npm run build:live`)
 - [x] Compilação do Frontend Desktop (`npm run build:desktop`)
 - [x] Compilação Release Rust + NSIS (`npx tauri build --bundles nsis`)
-- [x] Localização dinâmica do instalador `.exe` gerado
+- [x] Cópia do instalador para `exe releases\` com nome versionado (`Dungeon Master Intall X.X.X.exe`)
+- [x] Incremento automático de versão: `0.0.1 → 0.0.2 → ... → 0.0.9 → 0.1.0 → 0.1.1`
+- [x] Persistência da versão em `exe releases\.version`
 - [x] Instalação sobreposta silenciosa (`/S`) preservando `%LOCALAPPDATA%\DungeonMaster\Data`
 - [x] Oferta de abertura automática do DungeonMaster atualizado
 - [x] Tratamento rigoroso de erros (`if %errorlevel% neq 0 exit /b %errorlevel%`)
+
+#### Diretório de Releases
+- [x] `C:\Users\pcpes\Desktop\Inutilidades Desktop\Programação\DungeonMaster\exe releases\`
+- [x] `exe releases\.version` — arquivo de estado da versão
+- [x] `exe releases\Dungeon Master Intall X.X.X.exe` — instalador versionado
 
 #### Qualidade Estática (Passo 51/50)
 - [x] `npm run sync:icon`: ./icon.ico validado e propagado para todos os alvos
@@ -2394,10 +2401,11 @@ Configurar o pipeline de build e identidade visual para que o arquivo `./icon.ic
 - `sharp` (dev-dependency) — já instalada no Passo 49, reutilizada para sincronização de ícones.
 
 ### Relatório Final — Projeto DungeonMaster (51/50 Etapas)
-- **Versão**: 1.0.0
+- **Versão inicial**: 0.0.1 (incrementa a cada recompilação)
 - **Identificador**: `com.dungeonmaster.vtt`
 - **Bundle**: NSIS (Windows x64)
 - **Ícone raiz**: `./icon.ico` (Fonte Única da Verdade)
+- **Diretório de releases**: `exe releases\`
 - **Script de compilação**: `compilar_atualizacao.bat` (raiz do repositório)
 - **Testes**: 241/249 passando (8 pre-existentes)
 - **Qualidade estática**: tsc (0 erros), eslint (0 erros/avisos), prettier (formatado)

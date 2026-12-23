@@ -7,6 +7,10 @@
 
 use serde::{Deserialize, Serialize};
 
+pub mod repository;
+
+pub mod repository;
+
 /// Status de uma sessão Live.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LiveSessionStatus {

@@ -352,6 +352,11 @@ impl MapRepository for SqliteMapRepository {
             .await?
             .ok_or_else(|| AppError::NotFound(format!("mapa não encontrado: {map_id}")))
     }
+
+    async fn create(
+        &self,
+        input: CreateMapInput,
+    ) -> Result<Map, AppError> {
         if input.name.trim().is_empty() {
             return Err(AppError::Domain("O nome do mapa nao pode ser vazio.".to_string()));
         }

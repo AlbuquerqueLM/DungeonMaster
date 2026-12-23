@@ -211,6 +211,46 @@ compilar_atualizacao.bat
 
 ---
 
+## Script de Compilação: `compilar_atualizacao.bat` (Passo 51/50)
+
+O script **`compilar_atualizacao.bat`** na raiz do repositório compila todo o repositório do zero e gera o instalador `.exe` versionado.
+
+### Diretório de Releases
+Todos os instaladores são salvos em:
+```
+C:\Users\pcpes\Desktop\Inutilidades Desktop\Programação\DungeonMaster\exe releases\
+```
+
+### Nomeação de Versão
+O primeiro instalador gerado usa a versão **0.0.1**. A cada recompilação, a versão é incrementada automaticamente:
+- `0.0.1` → `0.0.2` → ... → `0.0.9` → `0.1.0` → `0.1.1` → ...
+
+O nome do arquivo segue o padrão:
+```
+Dungeon Master Intall X.X.X.exe
+```
+
+O número da versão é persistido em `exe releases\.version` para ser lido na próxima execução.
+
+### Como Executar
+```bat
+:: Na raiz do repositório DungeonMaster:
+compilar_atualizacao.bat
+```
+
+### Etapas do Script
+1. **Encerramento preventivo:** Verifica se `dungeonmaster.exe` está em execução e encerra graciosamente (evita file lock).
+2. **Sincronização do ícone raiz:** Propaga `./icon.ico` para `src-tauri/icons/` e `public/`.
+3. **Verificação de dependências:** Executa `npm install --no-audit --no-fund` se necessário.
+4. **Compilação do Live Client:** `npm run build:live` (garante que `rust-embed` empacote os assets web).
+5. **Compilação do Frontend Desktop:** `npm run build:desktop`.
+6. **Compilação Release Rust & NSIS:** `npx tauri build --bundles nsis` (com otimizações LTO).
+7. **Cópia com versão:** Copia o instalador gerado para `exe releases/` com o nome versionado.
+8. **Instalação sobreposta (opcional):** Executa o instalador silenciosamente (`/S`), preservando 100% intacta a pasta `%LOCALAPPDATA%\DungeonMaster\Data`.
+9. **Abertura automática:** Oferece abrir o DungeonMaster atualizado ao concluir.
+
+---
+
 ## Adicionar Novos Sistemas de RPG
 
 O DungeonMaster suporta múltiplos sistemas de RPG através do `RuleSystemEngine` (Strategy Pattern + Registry). Para adicionar um novo sistema:

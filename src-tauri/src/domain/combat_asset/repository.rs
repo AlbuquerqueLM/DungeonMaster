@@ -4,7 +4,6 @@
 // de combate (Tokens, Cenários, Armas, Efeitos).
 // ============================================================================
 
-use crate::domain::combat_asset::repository::CombatAssetRepository;
 use crate::domain::combat_asset::{
     CreateCombatAssetInput, CombatAsset, CombatAssetSummary, UpdateCombatAssetInput,
 };

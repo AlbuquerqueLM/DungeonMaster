@@ -4,7 +4,6 @@
 // com árvore hierárquica e vínculo bidirecional com mapas regionais.
 // ============================================================================
 
-use crate::domain::location::repository::LocationRepository;
 use crate::domain::location::{
     CreateLocationInput, Location, LocationDetails, LocationSummary, LocationTreeNode,
     UpdateLocationInput,

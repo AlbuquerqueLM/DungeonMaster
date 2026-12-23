@@ -5,8 +5,8 @@
 // ============================================================================
 
 use crate::domain::pack_manager::{
-    DmpackEntityCounts, ImportCampaignDmpackCommand, ImportCampaignDmpackResponse,
-    InspectDmpackCommand, InspectDmpackResponse, UuidRemapTable,
+    DmpackEntityCounts, DmpackInspectResult, ImportCampaignDmpackCommand,
+    ImportCampaignDmpackResponse, InspectDmpackCommand, InspectDmpackResponse, UuidRemapTable,
 };
 use crate::error::AppError;
 use crate::infrastructure::database::DatabasePool;

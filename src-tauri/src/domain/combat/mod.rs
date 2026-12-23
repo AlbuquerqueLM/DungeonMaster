@@ -7,6 +7,8 @@
 use crate::domain::DomainModule;
 use serde::{Deserialize, Serialize};
 
+pub mod repository;
+
 /// Status de uma batalha.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BattleStatus {

@@ -1,5 +1,4 @@
 pub mod campaign_repository;
-pub mod combat_asset_repository;
 pub mod combat_repository;
 pub mod location_repository;
 pub mod npc_repository;

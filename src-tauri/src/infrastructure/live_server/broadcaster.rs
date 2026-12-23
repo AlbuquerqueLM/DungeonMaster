@@ -19,6 +19,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{broadcast, RwLock};
 use tokio::time::{Duration, Instant};
+use uuid::Uuid;
 
 /// Estado compartilhado do broadcaster (clientes conectados e last broadcast de câmera).
 #[derive(Debug, Clone)]
