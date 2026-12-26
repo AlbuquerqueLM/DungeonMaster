@@ -12,32 +12,38 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
     "windows": {
       "nsis": {
         "installMode": "currentUser",
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico"
+      },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
       }
-    },
-    "icon": ["icons/icon.png"]
+    }
   },
   "app": {
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost https://asset.localhost dm-media: blob: data:; media-src 'self' dm-media: blob:; connect-src ipc: http://ipc.localhost https://ipc.localhost http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    },
     "windows": [
       {
+        "label": "main",
         "title": "DungeonMaster",
-        "width": 1200,
+        "width": 1280,
         "height": 800,
         "resizable": true,
-        "fullscreen": false
-      },
-      {
-        "label": "spectator-viewport",
-        "title": "DungeonMaster — Visão do Espectador",
-        "width": 1280,
-        "height": 720,
-        "resizable": true,
         "fullscreen": false,
-        "decorations": false
+        "visible": true
       }
     ]
   }

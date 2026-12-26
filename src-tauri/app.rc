@@ -1,1 +1,20 @@
-IDR_MANIFEST RT_MANIFEST "dungeonmaster-backend.exe.manifest"
+; ---------------------------------------------------------------
+; DungeonMaster — Recursos do Windows (app.rc)
+; ---------------------------------------------------------------
+; IMPORTANTE: NÃO defina RT_MANIFEST aqui.
+;
+; O manifesto do Windows (Common Controls v6.0, que expõe o
+; TaskDialogIndirect, e o requestedExecutionLevel) é embutido
+; exclusivamente pelo src-tauri/build.rs durante a compilação:
+;
+;   cargo:rustc-link-arg=/MANIFEST:EMBED
+;   cargo:rustc-link-arg=/MANIFESTFILE:dungeonmaster-backend.exe.manifest
+;
+; Embalar um segundo RT_MANIFEST aqui cria recursos duplicados e
+; pode impedir que o Windows aplique o contexto de ativação,
+; causando o erro:
+;   "Não foi possível localizar o ponto de entrada do procedimento
+;    TaskDialogIndirect na biblioteca de vínculo dinâmico"
+; ---------------------------------------------------------------
+
+IDI_MAINICON ICON "icons/icon.ico"

@@ -1,19 +1,15 @@
 {
-  "$schema": "../schemas/capability.schema.json",
+  "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability padrão da aplicação DungeonMaster — princípio do menor privilégio",
+  "description": "Capability padrão da aplicação DungeonMaster",
+  "windows": ["main", "spectator-viewport"],
   "permissions": [
     "core:default",
-    "dialog:default",
-    "fs:allow-read",
-    "fs:allow-write",
-    "fs:allow-copy",
-    "fs:allow-create-dir",
-    "shell:allow-open",
-    "pty:default",
-    "notification:default",
-    "http:default",
-    "websocket:default"
-  ],
-  "windows": ["main", "spectator-viewport"]
+    "core:window:allow-close",
+    "core:window:allow-set-focus",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-set-title",
+    "core:webview:allow-create-webview-window",
+    "dialog:default"
+  ]
 }
